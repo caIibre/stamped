@@ -1,0 +1,76 @@
+# ==========================
+# AI Agents, Tools & Research
+# ==========================
+.research/
+.agents/
+.agent/
+.claude/
+.cursor/
+.cursor-chat-history/
+.codex/
+.gemini/
+.windsurf/
+.continue/
+.zed/ai/
+.openclaw/
+.hermes/
+.aider*
+*.local.json
+settings.local.json
+mcp.local.json
+CLAUDE.local.md
+AGENTS.override.md
+*.claude-output.md
+prompts/scratch/
+
+# ==========================
+# Environment & Secrets
+# ==========================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*credentials*.json
+*serviceaccount*.json
+secrets/
+
+# ==========================
+# Dependencies & Virtual Envs
+# ==========================
+node_modules/
+vendor/
+.venv/
+venv/
+__pycache__/
+*.egg-info/
+
+# ==========================
+# Build, Cache & Coverage
+# ==========================
+dist/
+build/
+out/
+.next/
+.cache/
+.ruff_cache/
+.pytest_cache/
+coverage/
+target/
+
+# ==========================
+# Logs & Temp Files
+# ==========================
+*.log
+*.tmp
+*.temp
+
+# ==========================
+# OS & Editor Clutter
+# ==========================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

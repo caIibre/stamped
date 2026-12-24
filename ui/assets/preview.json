@@ -1,0 +1,379 @@
+{
+  "title": "Blue Hour",
+  "artist": "Stamped",
+  "album": "Night Edition",
+  "wordSynced": true,
+  "lines": [
+    {
+      "text": "Blue hour settles on the bay",
+      "startMs": 1300,
+      "endMs": 5832,
+      "words": [
+        {
+          "text": "Blue",
+          "startMs": 1300,
+          "endMs": 2059
+        },
+        {
+          "text": "hour",
+          "startMs": 2077,
+          "endMs": 2836
+        },
+        {
+          "text": "settles",
+          "startMs": 2854,
+          "endMs": 3949
+        },
+        {
+          "text": "on",
+          "startMs": 3967,
+          "endMs": 4502
+        },
+        {
+          "text": "the",
+          "startMs": 4520,
+          "endMs": 5167
+        },
+        {
+          "text": "bay",
+          "startMs": 5185,
+          "endMs": 5832
+        }
+      ]
+    },
+    {
+      "text": "Lights come up along the shore",
+      "startMs": 6152,
+      "endMs": 10908,
+      "words": [
+        {
+          "text": "Lights",
+          "startMs": 6152,
+          "endMs": 7135
+        },
+        {
+          "text": "come",
+          "startMs": 7153,
+          "endMs": 7912
+        },
+        {
+          "text": "up",
+          "startMs": 7930,
+          "endMs": 8465
+        },
+        {
+          "text": "along",
+          "startMs": 8483,
+          "endMs": 9354
+        },
+        {
+          "text": "the",
+          "startMs": 9372,
+          "endMs": 10019
+        },
+        {
+          "text": "shore",
+          "startMs": 10037,
+          "endMs": 10908
+        }
+      ]
+    },
+    {
+      "text": "Hold your breath and count the waves",
+      "startMs": 11228,
+      "endMs": 16873,
+      "words": [
+        {
+          "text": "Hold",
+          "startMs": 11228,
+          "endMs": 11987
+        },
+        {
+          "text": "your",
+          "startMs": 12005,
+          "endMs": 12764
+        },
+        {
+          "text": "breath",
+          "startMs": 12782,
+          "endMs": 13765
+        },
+        {
+          "text": "and",
+          "startMs": 13783,
+          "endMs": 14430
+        },
+        {
+          "text": "count",
+          "startMs": 14448,
+          "endMs": 15319
+        },
+        {
+          "text": "the",
+          "startMs": 15337,
+          "endMs": 15984
+        },
+        {
+          "text": "waves",
+          "startMs": 16002,
+          "endMs": 16873
+        }
+      ]
+    },
+    {
+      "text": "Let the evening take its time",
+      "startMs": 17193,
+      "endMs": 21837,
+      "words": [
+        {
+          "text": "Let",
+          "startMs": 17193,
+          "endMs": 17840
+        },
+        {
+          "text": "the",
+          "startMs": 17858,
+          "endMs": 18505
+        },
+        {
+          "text": "evening",
+          "startMs": 18523,
+          "endMs": 19618
+        },
+        {
+          "text": "take",
+          "startMs": 19636,
+          "endMs": 20395
+        },
+        {
+          "text": "its",
+          "startMs": 20413,
+          "endMs": 21060
+        },
+        {
+          "text": "time",
+          "startMs": 21078,
+          "endMs": 21837
+        }
+      ]
+    },
+    {
+      "text": "Keep the moon in your pocket",
+      "startMs": 22157,
+      "endMs": 26689,
+      "words": [
+        {
+          "text": "Keep",
+          "startMs": 22157,
+          "endMs": 22916
+        },
+        {
+          "text": "the",
+          "startMs": 22934,
+          "endMs": 23581
+        },
+        {
+          "text": "moon",
+          "startMs": 23599,
+          "endMs": 24358
+        },
+        {
+          "text": "in",
+          "startMs": 24376,
+          "endMs": 24911
+        },
+        {
+          "text": "your",
+          "startMs": 24929,
+          "endMs": 25688
+        },
+        {
+          "text": "pocket",
+          "startMs": 25706,
+          "endMs": 26689
+        }
+      ]
+    },
+    {
+      "text": "Let the tide carry the rest",
+      "startMs": 27009,
+      "endMs": 31429,
+      "words": [
+        {
+          "text": "Let",
+          "startMs": 27009,
+          "endMs": 27656
+        },
+        {
+          "text": "the",
+          "startMs": 27674,
+          "endMs": 28321
+        },
+        {
+          "text": "tide",
+          "startMs": 28339,
+          "endMs": 29098
+        },
+        {
+          "text": "carry",
+          "startMs": 29116,
+          "endMs": 29987
+        },
+        {
+          "text": "the",
+          "startMs": 30005,
+          "endMs": 30652
+        },
+        {
+          "text": "rest",
+          "startMs": 30670,
+          "endMs": 31429
+        }
+      ]
+    },
+    {
+      "text": "We are ink on navy paper",
+      "startMs": 31749,
+      "endMs": 35833,
+      "words": [
+        {
+          "text": "We",
+          "startMs": 31749,
+          "endMs": 32284
+        },
+        {
+          "text": "are",
+          "startMs": 32302,
+          "endMs": 32949
+        },
+        {
+          "text": "ink",
+          "startMs": 32967,
+          "endMs": 33614
+        },
+        {
+          "text": "on",
+          "startMs": 33632,
+          "endMs": 34167
+        },
+        {
+          "text": "navy",
+          "startMs": 34185,
+          "endMs": 34944
+        },
+        {
+          "text": "paper",
+          "startMs": 34962,
+          "endMs": 35833
+        }
+      ]
+    },
+    {
+      "text": "Written softly in the dark",
+      "startMs": 36153,
+      "endMs": 40244,
+      "words": [
+        {
+          "text": "Written",
+          "startMs": 36153,
+          "endMs": 37248
+        },
+        {
+          "text": "softly",
+          "startMs": 37266,
+          "endMs": 38249
+        },
+        {
+          "text": "in",
+          "startMs": 38267,
+          "endMs": 38802
+        },
+        {
+          "text": "the",
+          "startMs": 38820,
+          "endMs": 39467
+        },
+        {
+          "text": "dark",
+          "startMs": 39485,
+          "endMs": 40244
+        }
+      ]
+    },
+    {
+      "text": "Sing it back to me slowly",
+      "startMs": 40564,
+      "endMs": 44760,
+      "words": [
+        {
+          "text": "Sing",
+          "startMs": 40564,
+          "endMs": 41323
+        },
+        {
+          "text": "it",
+          "startMs": 41341,
+          "endMs": 41876
+        },
+        {
+          "text": "back",
+          "startMs": 41894,
+          "endMs": 42653
+        },
+        {
+          "text": "to",
+          "startMs": 42671,
+          "endMs": 43206
+        },
+        {
+          "text": "me",
+          "startMs": 43224,
+          "endMs": 43759
+        },
+        {
+          "text": "slowly",
+          "startMs": 43777,
+          "endMs": 44760
+        }
+      ]
+    },
+    {
+      "text": "Till the morning turns the page",
+      "startMs": 45080,
+      "endMs": 49948,
+      "words": [
+        {
+          "text": "Till",
+          "startMs": 45080,
+          "endMs": 45839
+        },
+        {
+          "text": "the",
+          "startMs": 45857,
+          "endMs": 46504
+        },
+        {
+          "text": "morning",
+          "startMs": 46522,
+          "endMs": 47617
+        },
+        {
+          "text": "turns",
+          "startMs": 47635,
+          "endMs": 48506
+        },
+        {
+          "text": "the",
+          "startMs": 48524,
+          "endMs": 49171
+        },
+        {
+          "text": "page",
+          "startMs": 49189,
+          "endMs": 49948
+        }
+      ]
+    }
+  ],
+  "durationMs": 51048
+}

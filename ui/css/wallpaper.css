@@ -1,0 +1,503 @@
+:root {
+  color-scheme: dark;
+  --lyric: #f3ead8;
+  --hl: #f1d6a8;
+  --sub: #e6ebf5;
+  --glow: #f1d6a8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #060d19;
+  cursor: default;
+}
+
+body {
+  font-family: "Figtree", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  user-select: none;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+.wall {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #081120;
+}
+
+/* ── Flowing album-colour backdrop (Apple Music style) ─────── */
+
+.bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: radial-gradient(95% 85% at 50% 16%, #16294a 0%, #0a1528 52%, #060d19 100%);
+}
+
+.bg-canvas {
+  position: absolute;
+  left: -2%;
+  top: -2%;
+  width: 104%;
+  height: 104%;
+  transform: translateZ(0);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.bg.art-ready .bg-canvas {
+  opacity: 1;
+}
+
+/* Animated cover art fills the screen, sharp; the lower band is blurred. */
+.bg-anim {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  transform: translateZ(0);
+  filter: brightness(0.86) saturate(1.08);
+  animation: bgDrift 60s ease-in-out infinite alternate;
+}
+
+.bg.anim-ready .bg-anim {
+  opacity: 1;
+}
+
+.bg.anim-ready .bg-canvas {
+  opacity: 0;
+}
+
+.bg-blur {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 54%;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  display: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.8) 26%, #000 50%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.8) 26%, #000 50%);
+}
+
+.bg.anim-ready .bg-blur {
+  opacity: 1;
+}
+
+@keyframes bgDrift {
+  from {
+    transform: translate3d(-0.4%, -0.3%, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(0.4%, 0.3%, 0) scale(1.045);
+  }
+}
+
+.bg-wash {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 58% at 18% 6%, color-mix(in srgb, var(--hl) 34%, transparent) 0%, transparent 70%),
+    radial-gradient(64% 60% at 86% 88%, color-mix(in srgb, var(--hl) 26%, transparent) 0%, transparent 72%);
+  mix-blend-mode: soft-light;
+}
+
+.bg-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(6, 13, 25, 0.42) 0%, rgba(6, 13, 25, 0.14) 20%, rgba(6, 13, 25, 0.05) 44%, rgba(6, 13, 25, 0.5) 72%, rgba(5, 10, 20, 0.86) 100%),
+    radial-gradient(120% 95% at 50% 34%, transparent 50%, rgba(3, 8, 18, 0.5) 100%);
+}
+
+.bg-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.15;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 260px 260px;
+}
+
+/* ── Lock-screen style clock ───────────────────────────────── */
+
+.clock {
+  position: absolute;
+  left: 50%;
+  top: 4.4vh;
+  z-index: 4;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 0.62em;
+  font-size: clamp(24px, 4.3vh, 54px);
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  text-shadow: 0 0.08em 0.5em rgba(0, 0, 0, 0.32);
+}
+
+.wall.art-ready .clock,
+.wall.has-track .clock {
+  opacity: 1;
+}
+
+.clock-time {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: transparent;
+  -webkit-text-stroke: 1.6px var(--clock-color, #ffffff);
+}
+
+.clock-date {
+  font-weight: 800;
+  letter-spacing: -0.012em;
+  color: var(--clock-color, #ffffff);
+}
+
+/* ── Album art: large, framed, with a soft bloom behind ────── */
+
+.art-wrap {
+  position: absolute;
+  left: 50%;
+  top: 35.5%;
+  z-index: 2;
+  height: min(43vh, 34vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  animation: artFloat 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.wall.art-ready .art-wrap {
+  opacity: 1;
+}
+
+.wall.anim-art .art-wrap {
+  opacity: 0;
+  visibility: hidden;
+  animation: none;
+}
+
+.wall.anim-art .bg-wash {
+  opacity: 0.55;
+}
+
+.art-glow {
+  position: absolute;
+  inset: -9%;
+  width: 118%;
+  height: 118%;
+  object-fit: cover;
+  border-radius: 16%;
+  filter: blur(46px) saturate(1.5) brightness(0.92);
+  opacity: 0.6;
+  transform: scale(1.02);
+  z-index: 0;
+}
+
+.art-frame {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: clamp(14px, 3.4vh, 40px);
+  overflow: hidden;
+  background: #101016;
+  box-shadow:
+    0 2.6vh 6.5vh rgba(0, 0, 0, 0.52),
+    0 0.5vh 1.8vh rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+#art-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.art-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(158deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 22%, transparent 42%, rgba(0, 0, 0, 0.18) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+@keyframes artFloat {
+  from {
+    transform: translate(-50%, calc(-50% - 0.28vh)) scale(1);
+  }
+  to {
+    transform: translate(-50%, calc(-50% + 0.28vh)) scale(1.006);
+  }
+}
+
+/* ── Lyrics stage ──────────────────────────────────────────── */
+
+.lyrics {
+  position: absolute;
+  left: var(--lyric-x, 50%);
+  top: var(--lyric-y, 60.5%);
+  width: 94vw;
+  height: 36.5vh;
+  transform: translateX(-50%);
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.wall.has-lyrics .lyrics {
+  opacity: 1;
+}
+
+.host {
+  position: absolute;
+  inset: 0;
+}
+
+.motion-layer {
+  position: absolute;
+  inset: 0;
+  will-change: transform, opacity;
+}
+
+/* ── Idle screen ───────────────────────────────────────────── */
+
+.idle {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6vh;
+  text-align: center;
+  opacity: 1;
+  transition: opacity 0.7s ease;
+}
+
+.wall.has-track .idle {
+  opacity: 0;
+}
+
+.idle-mark {
+  font-family: "Poppins", "Figtree", "Segoe UI", sans-serif;
+  font-size: clamp(44px, 9vh, 150px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: rgba(243, 234, 216, 0.94);
+  text-shadow: 0 1vh 5vh rgba(3, 8, 18, 0.55);
+}
+
+.idle-sub {
+  font-family: "Geist", "Figtree", "Segoe UI", sans-serif;
+  font-size: clamp(13px, 1.7vh, 24px);
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  color: rgba(243, 234, 216, 0.56);
+}
+
+.wall:not(.has-track) .bg-shade {
+  opacity: 0.55;
+}
+
+/* ── Animated Spotify Canvas art, blur and placement ───────── */
+:root {
+  --blur-amount: 42px;
+  --clock-x: 50%;
+  --clock-y: 5%;
+  --art-x: 50%;
+  --art-y: 36%;
+  --art-scale: 1;
+}
+.bg-canvas {
+  left: -8%;
+  top: -8%;
+  width: 116%;
+  height: 116%;
+  filter: blur(var(--blur-amount, 42px)) brightness(0.9) saturate(1.12);
+  transition: opacity 0.9s ease, filter 0.25s ease;
+}
+.bg-anim {
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  filter: blur(var(--blur-amount, 42px)) brightness(0.84) saturate(1.15);
+  transition: opacity 0.9s ease, filter 0.35s ease;
+}
+#bg-video {
+  opacity: 0;
+  pointer-events: none;
+}
+.bg.anim-ready #bg-video,
+.bg.anim-ready #bg-anim {
+  opacity: 1;
+}
+.bg[data-blur-type="soft"] .bg-anim,
+.bg[data-blur-type="soft"] .bg-canvas {
+  filter: blur(calc(var(--blur-amount, 42px) * 1.4)) brightness(0.78) saturate(1.05);
+}
+.bg[data-blur-type="frosted"] .bg-anim,
+.bg[data-blur-type="frosted"] .bg-canvas {
+  filter: blur(var(--blur-amount, 42px)) brightness(0.86) saturate(1.45) contrast(1.04);
+}
+.bg[data-blur-type="dreamy"] .bg-anim,
+.bg[data-blur-type="dreamy"] .bg-canvas {
+  filter: blur(calc(var(--blur-amount, 42px) * 1.8)) brightness(0.86) saturate(1.6) hue-rotate(8deg);
+}
+.bg[data-blur-type="none"] .bg-anim,
+.bg[data-blur-type="none"] .bg-canvas {
+  filter: blur(0px) brightness(0.86) saturate(1.08);
+}
+.clock {
+  left: var(--clock-x, 50%);
+  top: var(--clock-y, 5%);
+}
+.wall.clock-hidden .clock {
+  display: none;
+}
+.art-wrap {
+  left: var(--art-x, 50%);
+  top: var(--art-y, 36%);
+  height: calc(min(43vh, 34vw) * var(--art-scale, 1));
+}
+.wall.video-art .art-wrap,
+.wall.video-art.anim-art .art-wrap {
+  opacity: 1;
+  visibility: visible;
+  animation: artFloat 18s ease-in-out infinite alternate;
+}
+.art-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.art-frame.is-video .art-video {
+  opacity: 1;
+}
+.art-frame.is-video #art-img {
+  opacity: 0;
+}
+.art-wrap.is-video .art-glow {
+  opacity: 0.35;
+}
+
+/* ── Stamped watermark (shown while a song is on the wallpaper) ─────────── */
+.wall-mark {
+  position: absolute;
+  left: var(--mark-x, 92%);
+  top: var(--mark-y, 5%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  white-space: nowrap;
+  font-family: "Poppins", "Figtree", "Segoe UI", system-ui, sans-serif;
+  font-size: clamp(16px, 2.4vh, 32px);
+  color: var(--mark, var(--hl, #f1d6a8));
+  text-shadow: 0 0.12em 0.9em rgba(3, 8, 18, 0.62);
+  opacity: 0;
+  transform: translateX(-50%) translateY(-8px);
+  transition: opacity 0.9s ease, transform 0.9s ease;
+  pointer-events: none;
+}
+
+.wall.has-track .wall-mark {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+
+.wall-mark .wm-icon {
+  width: 1.32em;
+  height: 1.32em;
+  display: inline-flex;
+}
+
+.wall-mark .wm-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.wall-mark .wm-text {
+  font-weight: 800;
+  font-size: 1.28em;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+/* ── Lumen: ambient edge light on the wallpaper (never over apps) ───────── */
+.lumen {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  --lumen-c1: #f1d6a8;
+  --lumen-c2: #7aa8ff;
+  --lumen-mix: 60%;
+  --lumen-t: 0.55;
+  --lumen-g: 0.65;
+  --lumen-pulse: 0;
+}
+
+.wall.lumen-on .lumen {
+  opacity: 1;
+}
+
+.lumen-core,
+.lumen-spill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(132deg, var(--lumen-c1) 0%, var(--lumen-c2) var(--lumen-mix), var(--lumen-c1) 100%);
+}
+
+.lumen-core {
+  padding: calc(0.3vmin + var(--lumen-t) * 1.7vmin);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: calc(0.42 + var(--lumen-pulse) * 0.34);
+}
+
+/* Soft falloff from the edges inward, done with a gradient mask (no blur filter). */
+.lumen-spill {
+  -webkit-mask-image: radial-gradient(ellipse 78% 78% at 50% 50%, transparent calc(24% + var(--lumen-g) * 34%), rgba(0, 0, 0, 0.42) calc(54% + var(--lumen-g) * 30%), #000 100%);
+  mask-image: radial-gradient(ellipse 78% 78% at 50% 50%, transparent calc(24% + var(--lumen-g) * 34%), rgba(0, 0, 0, 0.42) calc(54% + var(--lumen-g) * 30%), #000 100%);
+  opacity: calc(0.3 + var(--lumen-t) * 0.18 + var(--lumen-pulse) * 0.22);
+}

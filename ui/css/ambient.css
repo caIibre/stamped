@@ -1,0 +1,53 @@
+:root {
+  --c1: #f5a68f;
+  --c2: #7aa8ff;
+  --t: 0.55;
+  --g: 0.65;
+  --pulse: 0;
+  --mix: 60%;
+  --thick: calc(0.5vmin + var(--t) * 2.6vmin);
+  --blur: calc(1.2vmin + var(--g) * 8.4vmin);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+.amb {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ring {
+  position: absolute;
+  inset: -2px;
+  padding: var(--thick);
+  background: linear-gradient(132deg, var(--c1) 0%, var(--c2) var(--mix), var(--c1) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.ring-core {
+  filter: blur(calc(var(--blur) * 0.3)) saturate(1.22) brightness(1.12);
+  opacity: calc(0.72 + var(--pulse) * 0.28);
+  will-change: opacity;
+}
+
+.ring-spill {
+  padding: calc(var(--thick) * 1.7);
+  filter: blur(var(--blur)) saturate(1.3);
+  opacity: calc(0.42 + var(--pulse) * 0.36);
+  will-change: opacity;
+}

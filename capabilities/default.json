@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capabilities for Stamped's main window, album art wallpaper and ambient edge light",
+  "windows": ["main", "wallpaper-*", "ambient-*"],
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
+}

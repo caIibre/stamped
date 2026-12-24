@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stamped</title>
+  <link rel="icon" href="assets/icon.png" />
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/stamped.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="bg" aria-hidden="true">
+      <img id="bg-anim" class="bg-anim" alt="" draggable="false">
+      <video id="bg-video" class="bg-anim bg-video" muted loop playsinline autoplay></video>
+      <canvas id="bg-canvas" class="bg-canvas"></canvas>
+      <div class="bg-wash"></div>
+      <div class="bg-blur"></div>
+      <div class="bg-shade"></div>
+      <div class="bg-grain"></div>
+    </div>
+
+    <header class="topbar" id="topbar">
+      <div class="drag-zone" data-tauri-drag-region></div>
+
+      <nav class="tabs glass" id="tabs" aria-label="Tune">
+        <button class="tab" data-panel="ambient" id="tab-ambient">Lumen</button>
+        <button class="tab" data-panel="text">Text</button>
+        <button class="tab" data-panel="font">Font</button>
+        <button class="tab" data-panel="aesthetics">Colours</button>
+        <button class="tab" data-panel="placement" id="tab-placement">Placements</button>
+        <button class="tab" data-panel="screen" id="tab-screen">Screen</button>
+      </nav>
+
+      <div class="tr" data-tauri-drag-region>
+        <button class="icon-pill glass" id="btn-discord" aria-label="Open the Stamped Discord" title="Community">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.6 5.6A17 17 0 0 0 15.4 4.3l-.5 1a15.8 15.8 0 0 0-5.8 0l-.5-1A17 17 0 0 0 4.4 5.6 17.6 17.6 0 0 0 1.5 17.4a17.2 17.2 0 0 0 5.2 2.6l1.1-1.8a10 10 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.8a17.2 17.2 0 0 0 5.2-2.6 17.6 17.6 0 0 0-2.9-11.8zM8.8 15.2c-1 0-1.7-.9-1.7-1.9s.8-1.9 1.7-1.9 1.8.9 1.7 1.9c0 1-.8 1.9-1.7 1.9zm6.4 0c-1 0-1.7-.9-1.7-1.9s.8-1.9 1.7-1.9 1.8.9 1.7 1.9c0 1-.7 1.9-1.7 1.9z"/></svg>
+        </button>
+        <button class="icon-pill glass player-pill" id="player-pill" aria-label="Player status" title="Player">
+          <span class="svc" id="svc-spotify" title="Spotify">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1ed760"/><path d="M6.5 9.2c3.8-1.1 7.9-.8 11.2 1.1M7.3 12.4c3.1-.9 6.5-.6 9.3 1M8 15.4c2.5-.7 5.2-.5 7.5.9" fill="none" stroke="#07130c" stroke-width="1.9" stroke-linecap="round"/></svg>
+            <i class="svc-dot"></i>
+          </span>
+          <span class="svc" id="svc-liner" title="Liner">
+            <svg viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0d0d10"/><rect x="1" y="1" width="510" height="510" rx="111" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="2"/><path transform="translate(112 144) scale(6.4)" d="M4 0C1.79086 0 0 1.79086 0 4V27.2081C0 30.2751 3.30951 32.201 5.97608 30.6859L13.9629 26.1478C16.6295 24.6327 19.939 26.5587 19.939 29.6256V31C19.939 33.2091 21.7298 35 23.939 35H41C43.2091 35 45 33.2091 45 31V27.5586C45 25.3494 43.2091 23.5586 41 23.5586H35.2783C33.0691 23.5586 31.2783 21.7677 31.2783 19.5586V10.0519C31.2783 6.98497 27.9688 5.05899 25.3022 6.57411L17.3153 11.1121C14.6488 12.6273 11.3393 10.7013 11.3393 7.63433V4C11.3393 1.79086 9.54843 0 7.33929 0H4Z" fill="#ffffff"/></svg>
+            <i class="svc-dot"></i>
+          </span>
+          <span class="svc" id="svc-apple" title="Apple Music">
+            <svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#fb2c46"/><path d="M10.6 16.4V8.3l6.2-1.4v7.9" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.6" cy="16.6" r="2" fill="#fff"/><circle cx="14.8" cy="15" r="2" fill="#fff"/></svg>
+            <i class="svc-dot"></i>
+          </span>
+        </button>
+        <div class="wdots">
+          <button class="wdot yellow" id="btn-min" aria-label="Minimize" title="Minimize"></button>
+          <button class="wdot green" id="btn-max" aria-label="Zoom" title="Zoom"></button>
+          <button class="wdot red" id="btn-close" aria-label="Hide Stamped" title="Hide Stamped"></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage" id="stage" data-tauri-drag-region>
+      <div class="idle-glow" aria-hidden="true"><span></span><span></span></div>
+      <div class="art-wrap" id="art-wrap" aria-hidden="true">
+        <img id="art-glow" class="art-glow" alt="" draggable="false">
+        <div class="art-frame">
+          <img id="art-img" alt="Album art" draggable="false">
+          <video id="art-video" class="art-video" muted loop playsinline autoplay></video>
+          <div class="art-sheen"></div>
+        </div>
+      </div>
+      <button class="chev glass" id="prev-style" aria-label="Previous style">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5L7.5 12l7 7"/></svg>
+      </button>
+      <button class="chev glass" id="next-style" aria-label="Next style">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg>
+      </button>
+      <div class="lyrics" id="lyrics">
+        <div class="preview-stage" id="preview-stage"></div>
+      </div>
+    </main>
+
+    <div class="signature" id="signature" aria-hidden="true">
+      <span class="sig-mark">
+        <svg viewBox="0 0 32 32" fill="none">
+          <rect x="2.5" y="2.5" width="27" height="27" rx="9" stroke="currentColor" stroke-width="2.2"/>
+          <path d="M10.4 11.2c1.3-.9 3-1.4 5-1.4 3.2 0 5.6 1.5 5.9 4.4.2 2.4-1.3 3.7-3.6 4.2l-3.1.7c-.9.2-1.4.5-1.4 1 0 .7.7 1.1 1.9 1.1 1.5 0 2.8-.5 3.9-1.5l1.6 2.1c-1.6 1.4-3.6 2.1-5.9 2.1-3.4 0-5.8-1.6-6-4.4-.2-2.4 1.3-3.7 3.7-4.2l3.1-.7c.9-.2 1.3-.5 1.3-1 0-.6-.6-1-1.7-1-1.2 0-2.3.4-3.2 1.1z" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="sig-text">Stamped</span>
+    </div>
+
+    <footer class="bottombar">
+      <div class="now-meta">
+        <div class="meta-cat" id="meta-cat"></div>
+        <div class="meta-title" id="meta-title"></div>
+        <p class="meta-desc" id="meta-desc"></p>
+      </div>
+      <div class="meta-actions">
+        <button class="pill ghost icon" id="btn-pin" aria-label="Pin style" title="Pin style"></button>
+        <button class="pill ghost" id="btn-styles">All styles <span id="style-count"></span></button>
+        <button class="pill white" id="btn-select"><span>Use this style</span></button>
+      </div>
+    </footer>
+
+    <aside class="panel glass-strong" id="panel-text" hidden data-keep-open></aside>
+    <aside class="panel glass-strong" id="panel-font" hidden data-keep-open></aside>
+    <aside class="panel glass-strong" id="panel-ambient" hidden data-keep-open></aside>
+    <aside class="panel glass-strong" id="panel-placement" hidden data-keep-open></aside>
+    <aside class="panel glass-strong" id="panel-screen" hidden data-keep-open></aside>
+    <aside class="panel glass-strong" id="panel-aesthetics" hidden data-keep-open></aside>
+    <aside class="pop glass-strong" id="pop-player" hidden data-keep-open></aside>
+    <input type="file" id="font-file" accept=".ttf,.otf,.woff,.woff2" hidden>
+
+    <section class="sheet" id="style-sheet" hidden>
+      <div class="sheet-scrim" id="sheet-scrim"></div>
+      <div class="sheet-card">
+        <header class="sheet-head">
+          <div class="sheet-titles">
+            <h2 class="sheet-title">All styles</h2>
+          </div>
+          <div class="filters" id="style-filters"></div>
+          <button class="sheet-close" id="sheet-close" aria-label="Close styles">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </header>
+        <div class="grid" id="style-grid"></div>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="js/window/main.js"></script>
+</body>
+</html>
