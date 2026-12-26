@@ -13,9 +13,10 @@
 <body>
   <div class="app" id="app">
     <div class="bg" aria-hidden="true">
-      <img id="bg-anim" class="bg-anim" alt="" draggable="false">
-      <video id="bg-video" class="bg-anim bg-video" muted loop playsinline autoplay></video>
       <canvas id="bg-canvas" class="bg-canvas"></canvas>
+      <canvas id="viz-canvas" class="viz-canvas" aria-hidden="true"></canvas>
+      <video id="viz-video-a" class="viz-video" muted loop playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
+      <video id="viz-video-b" class="viz-video" muted loop playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
       <div class="bg-wash"></div>
       <div class="bg-blur"></div>
       <div class="bg-shade"></div>
@@ -23,59 +24,56 @@
     </div>
 
     <header class="topbar" id="topbar">
-      <div class="drag-zone" data-tauri-drag-region></div>
+      <div class="drag-zone"></div>
 
       <nav class="tabs glass" id="tabs" aria-label="Tune">
-        <button class="tab" data-panel="ambient" id="tab-ambient">Lumen</button>
-        <button class="tab" data-panel="text">Text</button>
-        <button class="tab" data-panel="font">Font</button>
-        <button class="tab" data-panel="aesthetics">Colours</button>
-        <button class="tab" data-panel="placement" id="tab-placement">Placements</button>
-        <button class="tab" data-panel="screen" id="tab-screen">Screen</button>
+        <button class="tab" data-panel="ambient" id="tab-ambient" aria-label="Lumen" data-tip="Lumen"></button>
+        <button class="tab" data-panel="text" aria-label="Text" data-tip="Text"></button>
+        <button class="tab" data-panel="font" aria-label="Font" data-tip="Font"></button>
+        <button class="tab" data-panel="aesthetics" aria-label="Colours" data-tip="Colours"></button>
+        <button class="tab" data-panel="placement" id="tab-placement" aria-label="Placements" data-tip="Placements"></button>
+        <button class="tab" data-panel="screen" id="tab-screen" aria-label="Screen" data-tip="Screen"></button>
+        <button class="tab" data-panel="stats" id="tab-stats" aria-label="Stats" data-tip="Stats"></button>
       </nav>
 
-      <div class="tr" data-tauri-drag-region>
-        <button class="icon-pill glass" id="btn-discord" aria-label="Open the Stamped Discord" title="Community">
+      <div class="tr">
+        <button class="icon-pill glass" id="btn-discord" aria-label="Open the Stamped Discord" data-tip="Community">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.6 5.6A17 17 0 0 0 15.4 4.3l-.5 1a15.8 15.8 0 0 0-5.8 0l-.5-1A17 17 0 0 0 4.4 5.6 17.6 17.6 0 0 0 1.5 17.4a17.2 17.2 0 0 0 5.2 2.6l1.1-1.8a10 10 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.8a17.2 17.2 0 0 0 5.2-2.6 17.6 17.6 0 0 0-2.9-11.8zM8.8 15.2c-1 0-1.7-.9-1.7-1.9s.8-1.9 1.7-1.9 1.8.9 1.7 1.9c0 1-.8 1.9-1.7 1.9zm6.4 0c-1 0-1.7-.9-1.7-1.9s.8-1.9 1.7-1.9 1.8.9 1.7 1.9c0 1-.7 1.9-1.7 1.9z"/></svg>
         </button>
-        <button class="icon-pill glass player-pill" id="player-pill" aria-label="Player status" title="Player">
-          <span class="svc" id="svc-spotify" title="Spotify">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1ed760"/><path d="M6.5 9.2c3.8-1.1 7.9-.8 11.2 1.1M7.3 12.4c3.1-.9 6.5-.6 9.3 1M8 15.4c2.5-.7 5.2-.5 7.5.9" fill="none" stroke="#07130c" stroke-width="1.9" stroke-linecap="round"/></svg>
+        <div class="icon-pill glass player-pill" id="player-pill" role="group" aria-label="Players" data-tip="Player">
+          <button class="svc" id="svc-spotify" data-provider="spotify" type="button" aria-label="Spotify" aria-pressed="false" data-tip="Spotify">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="sp-badge"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#fff"/><g fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"><path d="M7 9.3c3.4-1 7.1-.7 10.2 1.2"/><path d="M7.7 12.5c2.8-.8 5.8-.5 8.3 1.1"/><path d="M8.4 15.5c2.2-.6 4.5-.4 6.5.9"/></g></mask></defs><rect x="1" y="1" width="22" height="22" rx="6.5" fill="currentColor" mask="url(#sp-badge)"/></svg>
             <i class="svc-dot"></i>
-          </span>
-          <span class="svc" id="svc-liner" title="Liner">
-            <svg viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0d0d10"/><rect x="1" y="1" width="510" height="510" rx="111" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="2"/><path transform="translate(112 144) scale(6.4)" d="M4 0C1.79086 0 0 1.79086 0 4V27.2081C0 30.2751 3.30951 32.201 5.97608 30.6859L13.9629 26.1478C16.6295 24.6327 19.939 26.5587 19.939 29.6256V31C19.939 33.2091 21.7298 35 23.939 35H41C43.2091 35 45 33.2091 45 31V27.5586C45 25.3494 43.2091 23.5586 41 23.5586H35.2783C33.0691 23.5586 31.2783 21.7677 31.2783 19.5586V10.0519C31.2783 6.98497 27.9688 5.05899 25.3022 6.57411L17.3153 11.1121C14.6488 12.6273 11.3393 10.7013 11.3393 7.63433V4C11.3393 1.79086 9.54843 0 7.33929 0H4Z" fill="#ffffff"/></svg>
+          </button>
+          <button class="svc" id="svc-liner" data-provider="liner" type="button" aria-label="Liner" aria-pressed="false" data-tip="Liner">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="ln-badge"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#fff"/><path transform="translate(5.25 6.75) scale(0.3)" d="M4 0C1.79086 0 0 1.79086 0 4V27.2081C0 30.2751 3.30951 32.201 5.97608 30.6859L13.9629 26.1478C16.6295 24.6327 19.939 26.5587 19.939 29.6256V31C19.939 33.2091 21.7298 35 23.939 35H41C43.2091 35 45 33.2091 45 31V27.5586C45 25.3494 43.2091 23.5586 41 23.5586H35.2783C33.0691 23.5586 31.2783 21.7677 31.2783 19.5586V10.0519C31.2783 6.98497 27.9688 5.05899 25.3022 6.57411L17.3153 11.1121C14.6488 12.6273 11.3393 10.7013 11.3393 7.63433V4C11.3393 1.79086 9.54843 0 7.33929 0H4Z" fill="#000"/></mask></defs><rect x="1" y="1" width="22" height="22" rx="6.5" fill="currentColor" mask="url(#ln-badge)"/></svg>
             <i class="svc-dot"></i>
-          </span>
-          <span class="svc" id="svc-apple" title="Apple Music">
-            <svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#fb2c46"/><path d="M10.6 16.4V8.3l6.2-1.4v7.9" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.6" cy="16.6" r="2" fill="#fff"/><circle cx="14.8" cy="15" r="2" fill="#fff"/></svg>
+          </button>
+          <button class="svc" id="svc-apple" data-provider="apple" type="button" aria-label="Apple Music" aria-pressed="false" data-tip="Apple Music">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="am-badge"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#fff"/><path d="M10.6 16.4V8.3l6.2-1.4v7.9" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.6" cy="16.6" r="2.1" fill="#000"/><circle cx="14.8" cy="15" r="2.1" fill="#000"/></mask></defs><rect x="1" y="1" width="22" height="22" rx="6.5" fill="currentColor" mask="url(#am-badge)"/></svg>
             <i class="svc-dot"></i>
-          </span>
-        </button>
+          </button>
+        </div>
         <div class="wdots">
-          <button class="wdot yellow" id="btn-min" aria-label="Minimize" title="Minimize"></button>
-          <button class="wdot green" id="btn-max" aria-label="Zoom" title="Zoom"></button>
-          <button class="wdot red" id="btn-close" aria-label="Hide Stamped" title="Hide Stamped"></button>
+          <button class="wdot yellow" id="btn-min" aria-label="Minimize" data-tip="Minimize"></button>
+          <button class="wdot green" id="btn-max" aria-label="Zoom" data-tip="Zoom"></button>
+          <button class="wdot red" id="btn-close" aria-label="Hide Stamped" data-tip="Hide Stamped"></button>
         </div>
       </div>
     </header>
 
-    <main class="stage" id="stage" data-tauri-drag-region>
+    <main class="stage" id="stage">
       <div class="idle-glow" aria-hidden="true"><span></span><span></span></div>
       <div class="art-wrap" id="art-wrap" aria-hidden="true">
         <img id="art-glow" class="art-glow" alt="" draggable="false">
         <div class="art-frame">
+          <img id="art-prev" class="art-prev" alt="" draggable="false">
           <img id="art-img" alt="Album art" draggable="false">
-          <video id="art-video" class="art-video" muted loop playsinline autoplay></video>
           <div class="art-sheen"></div>
         </div>
       </div>
-      <button class="chev glass" id="prev-style" aria-label="Previous style">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5L7.5 12l7 7"/></svg>
-      </button>
-      <button class="chev glass" id="next-style" aria-label="Next style">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg>
-      </button>
+      <button class="chev glass" id="prev-style" aria-label="Previous style" data-tip="Previous style"></button>
+      <button class="chev glass" id="next-style" aria-label="Next style" data-tip="Next style"></button>
       <div class="lyrics" id="lyrics">
         <div class="preview-stage" id="preview-stage"></div>
       </div>
@@ -98,9 +96,9 @@
         <p class="meta-desc" id="meta-desc"></p>
       </div>
       <div class="meta-actions">
-        <button class="pill ghost icon" id="btn-pin" aria-label="Pin style" title="Pin style"></button>
-        <button class="pill ghost" id="btn-styles">All styles <span id="style-count"></span></button>
-        <button class="pill white" id="btn-select"><span>Use this style</span></button>
+        <button class="pill ghost icon" id="btn-pin" aria-label="Pin style" data-tip="Pin style"></button>
+        <button class="pill ghost icon" id="btn-styles" aria-label="All styles" data-tip="All styles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.4" height="6.4" rx="1.9"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.9"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.9"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.9"/></svg></button>
+        <button class="pill white icon" id="btn-select" aria-label="Use this style" data-tip="Use this style"></button>
       </div>
     </footer>
 
@@ -110,25 +108,60 @@
     <aside class="panel glass-strong" id="panel-placement" hidden data-keep-open></aside>
     <aside class="panel glass-strong" id="panel-screen" hidden data-keep-open></aside>
     <aside class="panel glass-strong" id="panel-aesthetics" hidden data-keep-open></aside>
+    <aside class="panel glass-strong" id="panel-stats" hidden data-keep-open></aside>
     <aside class="pop glass-strong" id="pop-player" hidden data-keep-open></aside>
     <input type="file" id="font-file" accept=".ttf,.otf,.woff,.woff2" hidden>
 
-    <section class="sheet" id="style-sheet" hidden>
-      <div class="sheet-scrim" id="sheet-scrim"></div>
-      <div class="sheet-card">
-        <header class="sheet-head">
-          <div class="sheet-titles">
-            <h2 class="sheet-title">All styles</h2>
-          </div>
-          <div class="filters" id="style-filters"></div>
-          <button class="sheet-close" id="sheet-close" aria-label="Close styles">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
+    <section class="picker" id="style-sheet" hidden>
+      <div class="pk-scrim" id="sheet-scrim"></div>
+      <div class="pk-modal" data-keep-open role="dialog" aria-modal="true" aria-label="All styles">
+        <header class="pk-head">
+          <h2 class="pk-title">All styles</h2>
+          <span class="pk-count" id="style-count"></span>
+          <button class="pk-close" id="sheet-close" type="button" aria-label="Close styles" data-tip="Close"></button>
         </header>
-        <div class="grid" id="style-grid"></div>
+        <div class="pk-filters" id="style-filters"></div>
+        <div class="pk-scroll" id="pk-scroll">
+          <div class="pk-label" id="pk-pinned-label">Pinned</div>
+          <div class="pk-grid" id="pk-pinned"></div>
+          <div class="pk-empty" id="pk-pinned-empty" hidden>Pin a style to keep it here.</div>
+          <div class="pk-label" id="pk-all-label">All styles</div>
+          <div class="pk-grid" id="style-grid"></div>
+          <div class="pk-empty" id="pk-empty" hidden>No styles in this group.</div>
+        </div>
+        <footer class="pk-foot">
+          <div class="pk-now"><span class="pk-now-label">Previewing</span><span class="pk-now-name" id="pk-now-name"></span></div>
+          <button class="pill white pk-apply" id="pk-apply" type="button">Use this style</button>
+        </footer>
+      </div>
+    </section>
+
+    <section class="modal" id="install-modal" hidden>
+      <div class="modal-scrim" id="install-scrim"></div>
+      <div class="modal-card glass-strong" role="dialog" aria-modal="true" aria-labelledby="install-title">
+        <div class="modal-icon" id="install-icon" aria-hidden="true"></div>
+        <h3 class="modal-title" id="install-title"></h3>
+        <p class="modal-text" id="install-text"></p>
+        <p class="modal-note" id="install-note"></p>
+        <div class="modal-actions">
+          <button class="pill ghost" id="install-cancel" type="button">Cancel</button>
+          <button class="pill ghost" id="install-check" type="button">Check again</button>
+          <button class="pill white" id="install-download" type="button">Download</button>
+        </div>
       </div>
     </section>
   </div>
+  <div id="win-resize" aria-hidden="true">
+    <div class="wr wr-n" data-resize="North"></div>
+    <div class="wr wr-s" data-resize="South"></div>
+    <div class="wr wr-w" data-resize="West"></div>
+    <div class="wr wr-e" data-resize="East"></div>
+    <div class="wr wr-nw" data-resize="NorthWest"></div>
+    <div class="wr wr-ne" data-resize="NorthEast"></div>
+    <div class="wr wr-sw" data-resize="SouthWest"></div>
+    <div class="wr wr-se" data-resize="SouthEast"></div>
+  </div>
+  <script src="js/vendor/color-thief.umd.js"></script>
   <script type="module" src="js/window/main.js"></script>
 </body>
 </html>

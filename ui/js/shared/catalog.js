@@ -1,39 +1,41 @@
-// Stamped style catalog. Every style runs on Windows and macOS except the
-// three Apple-only Native Design scenes.
+
+
 export const FAMILY_LABELS = {
-  kinetic: 'Kinetic type',
-  scenes: 'Motion scenes',
-  magnetic: 'Dot art',
-  native: 'Phone screens',
-  sing: 'Sing-along',
+  kinetic: 'Kinetic',
+  scenes: 'Scenes',
+  magnetic: 'Dot',
+  native: 'Phone',
+  sing: 'Sing',
 };
 
 export const STYLES = [
-  { id: 'ship', name: 'Ship', family: 'kinetic', desc: 'Words land one at a time on a slow drifting wall.', tile: 'linear-gradient(135deg,#0d2b4e 0%,#1e5a7a 55%,#f3a07a 100%)' },
-  { id: 'fisheye', name: 'Fisheye', family: 'kinetic', desc: 'Three words at a time, bulging through a round lens.', tile: 'linear-gradient(135deg,#2b1245 0%,#7a2b7d 55%,#f08a8a 100%)' },
-  { id: 'visual', name: 'Visual', family: 'kinetic', desc: 'One word at a time, with a small icon beside it.', tile: 'linear-gradient(135deg,#1d1440 0%,#4a2f7a 55%,#f3b7a8 100%)' },
-  { id: 'fisheye-visual', name: 'Fisheye Visual', family: 'kinetic', desc: 'The fisheye stack, with icons beside matching words.', tile: 'linear-gradient(135deg,#301021 0%,#8a2f4b 55%,#f6b39a 100%)' },
-  { id: 'wall', name: 'Wall', family: 'kinetic', desc: 'The whole song on one wall that keeps rising.', tile: 'linear-gradient(135deg,#123a63 0%,#4a6fa0 55%,#e7a27f 100%)' },
-  { id: 'butter', name: 'Butter', family: 'kinetic', desc: 'Short phrases that slide in and out under a passing light.', tile: 'linear-gradient(135deg,#3a1240 0%,#a53a70 55%,#f3a18e 100%)' },
-  { id: 'slot-machine', name: 'Slot Machine', family: 'kinetic', desc: 'Three words at a time, dropped in like slot reels.', tile: 'linear-gradient(135deg,#0f2e2a 0%,#2b7a5e 55%,#c8dc8e 100%)' },
-  { id: 'silk', name: 'Silk', family: 'kinetic', desc: 'Words sharpen into focus in place as they arrive.', tile: 'linear-gradient(135deg,#141c44 0%,#3f4f92 55%,#b9c2ef 100%)' },
-  { id: 'prism', name: 'Prism', family: 'kinetic', desc: 'One word at a time, split into drifting rainbow copies.', tile: 'linear-gradient(135deg,#160f33 0%,#5b2a86 45%,#f25f8b 75%,#ffd27a 100%)' },
-  { id: 'ticker', name: 'Ticker', family: 'kinetic', desc: 'The line rolls along a news ticker at the bottom.', tile: 'linear-gradient(135deg,#101010 0%,#26262b 55%,#f2c14e 100%)' },
-  { id: 'karaoke', name: 'Karaoke', family: 'sing', desc: 'Two letters light up at a time, then the line glides on.', tile: 'linear-gradient(135deg,#131a2e 0%,#2c3f6b 50%,#ffd9c2 100%)' },
-  { id: 'liner', name: 'Liner', family: 'sing', desc: 'A calm column. Each word fills with light as it is sung.', tile: 'linear-gradient(135deg,#0d1016 0%,#2a3140 55%,#e8ecf5 100%)' },
-  { id: 'codestyle', name: 'Codestyle', family: 'scenes', desc: 'The line typed out as code, with a blinking cursor.', tile: 'linear-gradient(135deg,#0b1f1c 0%,#155e52 55%,#e7c66b 100%)' },
-  { id: 'codestyle-visual', name: 'Codestyle Visual', family: 'scenes', desc: 'Codestyle, with icons beside the words.', tile: 'linear-gradient(135deg,#10201a 0%,#2f6b3c 55%,#b9d47a 100%)' },
-  { id: 'branches', name: 'Branches', family: 'scenes', desc: 'A line draws itself and lights a node for every word.', tile: 'linear-gradient(135deg,#0f2420 0%,#2f6f5f 55%,#9fd3b8 100%)' },
-  { id: 'web', name: 'Web', family: 'scenes', desc: 'Each line spun into a web, one strand per word.', tile: 'linear-gradient(135deg,#131a3d 0%,#3a3f8f 55%,#c2b6ef 100%)' },
-  { id: 'constellation', name: 'Constellation', family: 'scenes', desc: 'Each line drawn as stars, joined one word at a time.', tile: 'linear-gradient(135deg,#0a1026 0%,#262a6e 55%,#8f8fe6 100%)' },
-  { id: 'zine', name: 'Zine', family: 'scenes', desc: 'Cut-out letters and tilted stickers on paper.', tile: 'linear-gradient(135deg,#f1e7d3 0%,#e0c9a6 50%,#8c3b2e 100%)' },
-  { id: 'record', name: 'Record', family: 'magnetic', desc: 'A spinning disc of dots that snaps into the words.', tile: 'linear-gradient(135deg,#161335 0%,#3f2f7a 55%,#b98ad6 100%)' },
-  { id: 'magnetic-rose', name: 'Magnetic Rose', family: 'magnetic', desc: 'A dot-matrix rose swaying behind the current line.', tile: 'linear-gradient(135deg,#2a1424 0%,#7a3552 55%,#e7a07c 100%)' },
-  { id: 'ripple', name: 'Ripple', family: 'magnetic', desc: 'A pool of dots. Each word sends a ripple outward.', tile: 'linear-gradient(135deg,#0c1f2e 0%,#1e5f7a 55%,#9be3e0 100%)' },
-  { id: 'native-design', name: 'Native Design', family: 'native', desc: 'The song as a Messages thread, one bubble per line.', tile: 'linear-gradient(135deg,#3a2a5c 0%,#6d4c9e 55%,#f2a25c 100%)' },
-  { id: 'native-design-money', name: 'Native Design Money', family: 'native', desc: 'Each line arrives as Apple Cash and Wallet cards.', macOnly: true, tile: 'linear-gradient(135deg,#0f2a1c 0%,#1e6b45 55%,#c6e78f 100%)' },
-  { id: 'native-design-map', name: 'Native Design Map', family: 'native', desc: 'A walk across the map, one pin per line.', macOnly: true, tile: 'linear-gradient(135deg,#233b2e 0%,#4f7b5a 55%,#e8c79a 100%)' },
-  { id: 'native-design-notifications', name: 'Native Design Notifications', family: 'native', desc: 'Lines arrive as Lock Screen notifications.', macOnly: true, tile: 'linear-gradient(135deg,#3a1626 0%,#8a3652 55%,#f3b18a 100%)' },
+  { id: 'ship', name: 'Ship', family: 'kinetic', desc: 'Words land one at a time on a slow drifting wall.' },
+  { id: 'fisheye', name: 'Fisheye', family: 'kinetic', desc: 'Three words at a time, bulging through a round lens.' },
+  { id: 'visual', name: 'Visual', family: 'kinetic', desc: 'Sung words light up behind frosted chips.' },
+  { id: 'wall', name: 'Wall', family: 'kinetic', desc: 'The whole song on one wall that keeps rising.' },
+  { id: 'butter', name: 'Butter', family: 'kinetic', desc: 'Short phrases that slide in and out under a passing light.' },
+  { id: 'slot-machine', name: 'Slot Machine', family: 'kinetic', desc: 'Three words at a time, dropped in like slot reels.' },
+  { id: 'silk', name: 'Silk', family: 'kinetic', desc: 'Words sharpen into focus in place as they arrive.' },
+  { id: 'prism', name: 'Prism', family: 'kinetic', desc: 'One word at a time, split into drifting rainbow copies.' },
+  { id: 'karaoke', name: 'Karaoke', family: 'sing', desc: 'A rolling sing-along column with dots for long breaks.' },
+  { id: 'liner', name: 'Liner', family: 'sing', desc: 'A calm column. Each word fills with light as it is sung.' },
+  { id: 'codestyle', name: 'Codestyle', family: 'scenes', desc: 'The line as a lyric assignment row, with a caret.' },
+  { id: 'branches', name: 'Branches', family: 'scenes', desc: 'A vertical song rail with a node for every line.' },
+  { id: 'constellation', name: 'Constellation', family: 'scenes', desc: 'Stars above the words, joined one word at a time.' },
+  { id: 'record', name: 'Record', family: 'magnetic', desc: 'A slow turning vinyl beside a three-line lyric block.' },
+  { id: 'magnetic-rose', name: 'Magnetic Rose', family: 'magnetic', desc: 'A dot-matrix rose swaying beside the words.' },
+  { id: 'ripple', name: 'Ripple', family: 'magnetic', desc: 'A quiet pool of dots under the words. Every line sends a ripple.' },
+  { id: 'native-design', name: 'Native Design', family: 'native', desc: 'The song as a Messages thread, one bubble per line.' },
+  { id: 'native-design-money', name: 'Native Design Money', family: 'native', desc: 'Each line arrives as Apple Cash and Wallet cards.', macOnly: true },
+  { id: 'native-design-map', name: 'Native Design Map', family: 'native', desc: 'A walk across the map, one pin per line.', macOnly: true },
+  { id: 'native-design-notifications', name: 'Native Design Notifications', family: 'native', desc: 'Lines arrive as Lock Screen notifications.', macOnly: true },
+];
+
+export const HIGHLIGHT_FX = [
+  ['sweep', 'Sweep'],
+  ['glow', 'Glow'],
+  ['classic', 'Classic'],
+  ['soft', 'Soft'],
 ];
 
 export const FONTS = [
@@ -58,7 +60,7 @@ export const FONTS = [
   { id: 'source-serif', name: 'Source Serif 4', stack: '"Source Serif 4", Georgia, serif' },
 ];
 
-/* Fonts the user imported themselves (local file or direct link). */
+
 export const CUSTOM_FONTS = [];
 
 export function setCustomFonts(list) {

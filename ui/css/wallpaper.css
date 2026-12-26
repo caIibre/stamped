@@ -23,8 +23,6 @@ body {
 body {
   font-family: "Figtree", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   color: #fff;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
   user-select: none;
 }
 
@@ -40,7 +38,6 @@ img {
   background: #081120;
 }
 
-/* ── Flowing album-colour backdrop (Apple Music style) ─────── */
 
 .bg {
   position: absolute;
@@ -65,7 +62,7 @@ img {
   opacity: 1;
 }
 
-/* Animated cover art fills the screen, sharp; the lower band is blurred. */
+
 .bg-anim {
   position: absolute;
   inset: -3%;
@@ -139,7 +136,6 @@ img {
   background-size: 260px 260px;
 }
 
-/* ── Lock-screen style clock ───────────────────────────────── */
 
 .clock {
   position: absolute;
@@ -176,7 +172,6 @@ img {
   color: var(--clock-color, #ffffff);
 }
 
-/* ── Album art: large, framed, with a soft bloom behind ────── */
 
 .art-wrap {
   position: absolute;
@@ -258,13 +253,12 @@ img {
   }
 }
 
-/* ── Lyrics stage ──────────────────────────────────────────── */
 
 .lyrics {
   position: absolute;
   left: var(--lyric-x, 50%);
   top: var(--lyric-y, 60.5%);
-  width: 94vw;
+  width: var(--lyric-w, 94vw);
   height: 36.5vh;
   transform: translateX(-50%);
   z-index: 3;
@@ -288,7 +282,6 @@ img {
   will-change: transform, opacity;
 }
 
-/* ── Idle screen ───────────────────────────────────────────── */
 
 .idle {
   position: absolute;
@@ -329,7 +322,7 @@ img {
   opacity: 0.55;
 }
 
-/* ── Animated Spotify Canvas art, blur and placement ───────── */
+
 :root {
   --blur-amount: 42px;
   --clock-x: 50%;
@@ -415,7 +408,7 @@ img {
   opacity: 0.35;
 }
 
-/* ── Stamped watermark (shown while a song is on the wallpaper) ─────────── */
+
 .wall-mark {
   position: absolute;
   left: var(--mark-x, 92%);
@@ -458,7 +451,49 @@ img {
   line-height: 1;
 }
 
-/* ── Lumen: ambient edge light on the wallpaper (never over apps) ───────── */
+
+.bg-canvas {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  filter: none !important;
+}
+.bg-anim,
+#bg-video,
+#bg-anim {
+  display: none !important;
+}
+.bg-wash,
+.bg-grain {
+  mix-blend-mode: normal;
+}
+.bg-grain {
+  opacity: 0.07;
+}
+.art-wrap {
+  animation: none;
+  will-change: auto;
+}
+.art-glow {
+  filter: none;
+  opacity: 0.34;
+}
+.art-wrap.is-video .art-glow {
+  filter: none;
+  opacity: 0.28;
+}
+.art-frame.is-video #art-img {
+  opacity: 1;
+}
+.art-video {
+  z-index: 1;
+}
+.art-sheen {
+  z-index: 2;
+}
+
+
 .lumen {
   position: absolute;
   inset: 0;
@@ -495,9 +530,255 @@ img {
   opacity: calc(0.42 + var(--lumen-pulse) * 0.34);
 }
 
-/* Soft falloff from the edges inward, done with a gradient mask (no blur filter). */
+
 .lumen-spill {
   -webkit-mask-image: radial-gradient(ellipse 78% 78% at 50% 50%, transparent calc(24% + var(--lumen-g) * 34%), rgba(0, 0, 0, 0.42) calc(54% + var(--lumen-g) * 30%), #000 100%);
   mask-image: radial-gradient(ellipse 78% 78% at 50% 50%, transparent calc(24% + var(--lumen-g) * 34%), rgba(0, 0, 0, 0.42) calc(54% + var(--lumen-g) * 30%), #000 100%);
   opacity: calc(0.3 + var(--lumen-t) * 0.18 + var(--lumen-pulse) * 0.22);
 }
+
+
+.wall .art-wrap {
+  animation: artFloat 14s cubic-bezier(0.42, 0, 0.58, 1) infinite alternate;
+  will-change: transform;
+}
+.art-glow {
+  animation: glowPulse 7s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+@keyframes glowPulse {
+  from {
+    transform: scale(1.02);
+    opacity: 0.28;
+  }
+  to {
+    transform: scale(1.08);
+    opacity: 0.44;
+  }
+}
+.art-prev {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.art-frame.has-old .art-prev {
+  opacity: 1;
+}
+.art-frame.tx-run .art-prev {
+  animation: txOldOut var(--tx-ms, 900ms) ease both;
+}
+#art-img {
+  position: relative;
+  z-index: 1;
+  opacity: 1;
+  transform-origin: center;
+  backface-visibility: hidden;
+}
+.art-frame.tx-run.tx-smooth #art-img {
+  animation: txSmooth var(--tx-ms, 900ms) cubic-bezier(0.22, 0.9, 0.26, 1) both;
+}
+.art-frame.tx-run.tx-fade #art-img {
+  animation: txFade var(--tx-ms, 900ms) ease both;
+}
+.art-frame.tx-run.tx-slide #art-img {
+  animation: txSlide var(--tx-ms, 900ms) cubic-bezier(0.22, 0.9, 0.26, 1) both;
+}
+.art-frame.tx-run.tx-zoom #art-img {
+  animation: txZoom var(--tx-ms, 900ms) cubic-bezier(0.22, 0.9, 0.26, 1) both;
+}
+.art-frame.tx-run.tx-blur #art-img {
+  animation: txBlur var(--tx-ms, 900ms) ease both;
+}
+.art-frame.tx-run.tx-flip #art-img {
+  animation: txFlip var(--tx-ms, 900ms) cubic-bezier(0.22, 0.9, 0.26, 1) both;
+}
+.art-frame.tx-run.tx-rise #art-img {
+  animation: txRise var(--tx-ms, 900ms) cubic-bezier(0.22, 0.9, 0.26, 1) both;
+}
+@keyframes txOldOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@keyframes txSmooth {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+@keyframes txFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes txSlide {
+  from {
+    opacity: 0;
+    transform: translateX(9%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes txZoom {
+  from {
+    opacity: 0;
+    transform: scale(1.24);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes txBlur {
+  from {
+    opacity: 0;
+    filter: blur(26px);
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+@keyframes txFlip {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateY(68deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg);
+  }
+}
+@keyframes txRise {
+  from {
+    opacity: 0;
+    transform: translateY(10%) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+#host {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transform-origin: center;
+}
+.lyrics-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  animation: lyrGhost var(--tx-ms, 900ms) ease both;
+}
+@keyframes lyrGhost {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+}
+#host.tx-smooth {
+  animation: txSmooth var(--tx-ms, 900ms) cubic-bezier(0.22, 0.9, 0.26, 1) both;
+}
+#host.tx-fade {
+  animation: txFade var(--tx-ms, 900ms) ease both;
+}
+#host.tx-slide {
+  animation: txSlide var(--tx-ms, 900ms) cubic-bezier(0.22, 0.9, 0.26, 1) both;
+}
+#host.tx-zoom {
+  animation: txZoom var(--tx-ms, 900ms) cubic-bezier(0.22, 0.9, 0.26, 1) both;
+}
+#host.tx-blur {
+  animation: txBlur var(--tx-ms, 900ms) ease both;
+}
+#host.tx-flip {
+  animation: txFlip var(--tx-ms, 900ms) cubic-bezier(0.22, 0.9, 0.26, 1) both;
+}
+#host.tx-rise {
+  animation: txRise var(--tx-ms, 900ms) cubic-bezier(0.22, 0.9, 0.26, 1) both;
+}
+.art-frame.is-video .art-video {
+  opacity: 0;
+  z-index: 2;
+  transition: opacity var(--tx-ms, 900ms) ease;
+}
+.art-frame.is-video .art-video.is-live {
+  opacity: 1;
+}
+.art-frame.is-video .art-video.viz-out {
+  opacity: 0;
+}
+.art-sheen {
+  z-index: 3;
+}
+.art-frame {
+  will-change: transform, opacity;
+}
+
+
+/* Visualiser: the <video> elements are decode-only 2x2 px sources. The
+   visible layer is .viz-canvas (128x72), drawn by shared/viz.js with the blur
+   and colour baked in, then stretched fullscreen by the compositor. */
+.viz-video {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 2px;
+  opacity: 0.01;
+  pointer-events: none;
+}
+.viz-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+.bg.viz-live .viz-canvas {
+  opacity: 1;
+}
+.bg.viz-live .bg-canvas {
+  opacity: 0;
+}
+/* A running CSS transform animation makes WebView2 stall video frame
+   presentation on some GPUs (the clip freezes). The cover float sleeps while
+   the visualiser backdrop is on screen and resumes when it leaves. */
+body:has(.bg.viz-live) .art-wrap {
+  animation: none;
+}
+
+/* No faded echo of the album art behind the cover. */
+.art-glow { display: none !important; }

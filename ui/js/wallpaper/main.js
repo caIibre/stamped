@@ -1,30 +1,41 @@
 import { invoke, on } from '../shared/bridge.js';
 import { prepareLyrics, applyVars, paletteFor, fontStackFor, lineAt } from '../shared/lyrics.js';
-import { fontById, CUSTOM_FONTS } from '../shared/catalog.js';
+import { CUSTOM_FONTS } from '../shared/catalog.js';
 import { mountStyle } from '../styles/index.js';
-import { artworkFor, DEFAULT_PALETTE } from '../shared/art.js';
+import { artworkFor, DEFAULT_PALETTE, rememberArt } from '../shared/art.js';
 import { loadCustomFonts } from '../shared/customfonts.js';
-import { paintBackdrop, LYRIC_BASE } from '../shared/backdrop.js';
+import { paintBackdrop, LYRIC_BASE, backdropBlur } from '../shared/backdrop.js';
+import { VizCanvas } from '../shared/viz.js';
+import { analyzeArt, emptyTone } from '../shared/tone.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
 const wall = $('wall');
 const bg = $('bg');
-const bgAnim = $('bg-anim');
-const bgVideo = $('bg-video');
 const bgCanvas = $('bg-canvas');
 const bgx = bgCanvas.getContext('2d', { alpha: false });
 const artImg = $('art-img');
-const artVideo = $('art-video');
+const artPrev = $('art-prev');
+const artVideo = $('viz-video-a');
+const artVideoB = $('viz-video-b');
 const artGlow = $('art-glow');
+const artFrameEl = document.querySelector('.art-frame');
 const clockTime = $('clock-time');
 const clockDate = $('clock-date');
 const host = $('host');
 const lumenEl = $('lumen');
 
-// The reversed-S mark from the app signature, drawn on the snapshot too.
-const S_MARK_PATH =
-  'M10.4 11.2c1.3-.9 3-1.4 5-1.4 3.2 0 5.6 1.5 5.9 4.4.2 2.4-1.3 3.7-3.6 4.2l-3.1.7c-.9.2-1.4.5-1.4 1 0 .7.7 1.1 1.9 1.1 1.5 0 2.8-.5 3.9-1.5l1.6 2.1c-1.6 1.4-3.6 2.1-5.9 2.1-3.4 0-5.8-1.6-6-4.4-.2-2.4 1.3-3.7 3.7-4.2l3.1-.7c.9-.2 1.3-.5 1.3-1 0-.6-.6-1-1.7-1-1.2 0-2.3.4-3.2 1.1z';
+const viz = new VizCanvas($('viz-canvas'), {
+  onfirst: () => {
+    if (vizReady) {
+      bg.classList.add('viz-live');
+      bgDirty = true;
+      snapshotSig = '';
+      snapDue = true;
+      if (!isLive) scheduleWall(0);
+    }
+  },
+});
 
 let settings = null;
 let player = null;
@@ -39,27 +50,51 @@ let motionLayer = null;
 let motionLine = -1;
 let styleId = '';
 let palette = DEFAULT_PALETTE;
+let artTone = emptyTone();
 let artKey = '';
+let artPending = '';
 let artUrl = '';
 let artMime = '';
 let artReady = false;
-let artAnimated = false;
-let artVideoActive = false;
-let artMedia = null;
+let vizKey = '';
+let vizUrl = '';
+let vizMime = '';
+let vizReady = false;
+let vizEl = 'a';
+let pendingVizUrl = '';
+let vizHoldTimer = 0;
+const TRANSITIONS = ['smooth', 'fade', 'slide', 'zoom', 'blur', 'flip', 'rise', 'none'];
+
+function txName() {
+  const v = settings?.transition;
+  return TRANSITIONS.includes(v) ? v : 'smooth';
+}
+
+function txMs() {
+  return Math.max(200, Math.min(2400, Number(settings?.transitionMs ?? 900) || 900));
+}
 let bgDirty = true;
 let lastBgDraw = 0;
+let lastFrameAt = 0;
 
-/* ── Palette ───────────────────────────────────────────────── */
 
 function paletteNow() {
   if (!settings) return DEFAULT_PALETTE;
   const p = player;
-  const cover = p?.coverPalette || null;
-  const view = cover ? { ...(p || {}), coverPalette: cover } : p;
-  return paletteFor(settings, view);
+  let pal;
+  if (!p?.track) pal = paletteFor(settings, null);
+  else {
+    const cover = p?.coverPalette || null;
+    const view = cover ? { ...(p || {}), coverPalette: cover } : p;
+    pal = paletteFor(settings, view);
+  }
+  if (settings.matchCover !== false && artTone.accent) {
+    pal = { ...pal, text: artTone.text || pal.text, highlight: artTone.accent };
+  }
+  return pal;
 }
 
-const DEFAULT_STYLE_CFG = { lines: 3, prev: 0.28, cur: 1, next: 0.48, align: 'left' };
+const DEFAULT_STYLE_CFG = { lines: 1, prev: 0.28, cur: 1, next: 0.48, align: 'center' };
 
 function styleCfgFor(id) {
   return { ...DEFAULT_STYLE_CFG, ...(settings?.styleConfigs?.[id] || {}) };
@@ -83,16 +118,22 @@ function applyPlacement() {
   root.style.setProperty('--art-x', `${s.artX ?? 50}%`);
   root.style.setProperty('--art-y', `${s.artY ?? 36}%`);
   root.style.setProperty('--art-scale', String(s.artSize ?? 1));
-  root.style.setProperty('--lyric-x', `${s.lyricX ?? 50}%`);
-  root.style.setProperty('--lyric-y', `${s.lyricY ?? 60.5}%`);
+  // Whole device pixels: an even width plus an integer left/top keeps the
+  // lyric block and its centred lines on the pixel grid, so glyphs stay sharp.
+  const vw = window.innerWidth || 1920;
+  const vh = window.innerHeight || 1080;
+  const lyricW = 2 * Math.round(vw * 0.47);
+  root.style.setProperty('--lyric-w', `${lyricW}px`);
+  root.style.setProperty('--lyric-x', `${Math.round((vw * (s.lyricX ?? 50)) / 100)}px`);
+  root.style.setProperty('--lyric-y', `${Math.round((vh * (s.lyricY ?? 60.5)) / 100)}px`);
   root.style.setProperty('--mark-x', `${s.markX ?? 92}%`);
   root.style.setProperty('--mark-y', `${s.markY ?? 5}%`);
   root.style.setProperty('--clock-color', s.clockColor || '#ffffff');
+  wall.dataset.blurType = s.blurType || 'frosted';
   const blurPct = Math.max(0, Math.min(100, Number(s.blurStrength ?? 60)));
-  root.style.setProperty('--blur-amount', `${(blurPct * 0.7).toFixed(2)}px`);
-  wall.dataset.blurType = s.blurType || 'gaussian';
+  wall.style.setProperty('--bg-blur', `${(blurPct * 0.30).toFixed(2)}px`);
+  bg.dataset.blurType = s.blurType || 'frosted';
   wall.classList.toggle('clock-hidden', s.showClock === false);
-  bg.dataset.blurType = s.blurType || 'gaussian';
 }
 
 function applyPalette() {
@@ -104,12 +145,12 @@ function applyPalette() {
   root.style.setProperty('--mark', palette.highlight || '#f1d6a8');
   root.style.setProperty('--wall-font', fontStackFor(settings || {}));
   applyPlacement();
+  applyVizLook();
   applyLumen();
-  applyStyleVars(host, styleCfgFor(settings?.style || 'karaoke'));
+  applyStyleVars(host, styleCfgFor(settings?.style || 'liner'));
   if (mount) applyVars(host, palette, fontStackFor(settings), settings.size ?? 1);
 }
 
-/* ── Lumen: edge glow drawn on the wallpaper, never over apps ──────────── */
 
 function shiftHue(hex, deg, satMul = 1, lightMul = 1) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
@@ -161,7 +202,6 @@ function applyLumen() {
   const pal = palette;
   const cover = player?.coverPalette;
   const album1 = pal.highlight || '#f1d6a8';
-  // Two-tone: highlight plus a neighbour hue, nudged by any real secondary.
   const sec = cover?.secondary && cover.secondary.toLowerCase() !== '#ffffff' ? cover.secondary : null;
   const album2 = sec ? shiftHue(sec, 18, 1, 1) : shiftHue(album1, 46, 1.05, 0.98);
   const override = !!s.ambientOverride;
@@ -224,7 +264,7 @@ function resetLumenPulse() {
 
 function updateLumenPulse(now, tt) {
   if (!lumenEl) return;
-  const dt = lumenLastAt ? Math.min(0.1, (now - lumenLastAt) / 1000) : 0.016;
+  const dt = lumenLastAt ? Math.min(0.1, (now - lumenLastAt) / 1000) : 0.033;
   lumenLastAt = now;
   const on = settings?.ambient !== false && settings?.ambientPulse !== false && lumenWords.length > 0 && playing;
   if (on) {
@@ -245,7 +285,6 @@ function updateLumenPulse(now, tt) {
   }
 }
 
-/* ── Clock ─────────────────────────────────────────────────── */
 
 function updateClock() {
   const d = new Date();
@@ -255,11 +294,6 @@ function updateClock() {
   if (clockTime.textContent === time) return;
   clockTime.textContent = time;
   clockDate.textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  // The lock screen snapshot carries the clock, so refresh it once a minute.
-  if (settings) {
-    snapDue = true;
-    if (!isLive) scheduleWall(0);
-  }
 }
 
 function clockNow(now) {
@@ -270,7 +304,6 @@ function clockNow(now) {
   return Math.max(0, t);
 }
 
-/* ── Text motion ───────────────────────────────────────────── */
 
 function playMotion(el, preset) {
   if (!el || typeof el.animate !== 'function' || !preset || preset === 'off') return;
@@ -302,97 +335,275 @@ function playMotion(el, preset) {
   try {
     el.animate(frames, { duration, easing });
   } catch (err) {
-    /* older engines: skip */
+
   }
 }
 
-/* ── Artwork ───────────────────────────────────────────────── */
 
 function stopVideo(v) {
   if (!v) return;
+  v.onloadeddata = null;
+  v.onerror = null;
   try {
     v.pause();
   } catch (err) {
-    /* ignore */
   }
   v.removeAttribute('src');
-  v.load?.();
+  try {
+    v.load?.();
+  } catch (err) {
+  }
 }
 
-function setArt(a) {
-  artKey = a?.key || '';
+function activeViz() {
+  return vizEl === 'b' ? artVideoB : artVideo;
+}
+
+function otherViz() {
+  return vizEl === 'b' ? artVideo : artVideoB;
+}
+
+function resetVizEl(v) {
+  v?.classList.remove('is-on');
+  stopVideo(v);
+}
+
+let artTxTimer = 0;
+function playArtTransition(name, ms) {
+  if (!artFrameEl) return;
+  artFrameEl.style.setProperty('--tx-ms', `${ms}ms`);
+  artFrameEl.classList.remove(...TRANSITIONS.map((t) => `tx-${t}`), 'tx-run');
+  clearTimeout(artTxTimer);
+  if (name === 'none') {
+    artFrameEl.classList.remove('has-old');
+    artPrev.removeAttribute('src');
+    return;
+  }
+  void artFrameEl.offsetWidth;
+  artFrameEl.classList.add(`tx-${name}`, 'tx-run');
+  artTxTimer = setTimeout(() => {
+    artFrameEl.classList.remove(`tx-${name}`, 'tx-run', 'has-old');
+    artPrev.removeAttribute('src');
+  }, ms + 80);
+}
+
+function clearCover() {
+  clearTimeout(artTxTimer);
+  artUrl = '';
+  artMime = '';
   artReady = false;
-  artUrl = a?.url || '';
-  artMime = a?.mime || '';
-  artAnimated = !!a?.animated && !!artUrl;
-  artVideoActive = /^video\//i.test(artMime);
-  artMedia = null;
+  artImg.removeAttribute('src');
+  artPrev.removeAttribute('src');
+  artGlow.removeAttribute('src');
+  artFrameEl?.classList.remove('has-old', 'tx-run', ...TRANSITIONS.map((t) => `tx-${t}`));
+  wall.classList.remove('art-ready');
+  bg.classList.remove('art-ready');
+  artTone = emptyTone();
+  bgDirty = true;
+  snapshotSig = '';
+}
+
+function clearViz() {
+  clearTimeout(vizHoldTimer);
+  vizHoldTimer = 0;
+  artVideo?.classList.remove('is-on');
+  artVideoB?.classList.remove('is-on');
+  vizKey = '';
+  vizUrl = '';
+  vizMime = '';
+  vizReady = false;
+  vizEl = 'a';
+  pendingVizUrl = '';
+  viz.clear();
   wall.classList.remove('video-art');
-  document.querySelector('.art-frame')?.classList.remove('is-video');
-  artVideo.onloadeddata = null;
-  bgVideo.onloadeddata = null;
-  if (!artUrl) {
-    artImg.removeAttribute('src');
-    artGlow.removeAttribute('src');
-    bgAnim.removeAttribute('src');
-    stopVideo(artVideo);
-    stopVideo(bgVideo);
-    wall.classList.remove('art-ready', 'anim-art');
-    bg.classList.remove('art-ready', 'anim-ready');
-    refreshWallState();
-    applyPalette();
+  artFrameEl?.classList.remove('is-video');
+  bg.classList.remove('viz-live', 'video-live');
+  bgDirty = true;
+  // Let the clip fade out under the backdrop that fades back in, then drop it.
+  setTimeout(() => {
+    if (!vizReady) {
+      resetVizEl(artVideo);
+      resetVizEl(artVideoB);
+    }
+  }, 480);
+  refreshWallState();
+}
+
+function syncWallVideo() {
+  const shouldPlay = playing && !document.hidden;
+  const v = activeViz();
+  if (vizReady && v) {
+    if (shouldPlay) {
+      v.muted = true;
+      if (v.paused) v.play?.().catch(() => {});
+    } else if (!v.paused) {
+      try {
+        v.pause();
+      } catch (err) {
+      }
+    }
+  }
+}
+
+function setCover(key, url, mime, animated) {
+  if (key) artKey = key;
+  if (!url) {
+    clearCover();
     return;
   }
-  const url = artUrl;
-  if (artVideoActive) {
-    // One video only: the card plays it, and the low-res backdrop canvas samples
-    // its frames (no second full-screen video and no full-screen blur filter).
-    bgAnim.removeAttribute('src');
-    wall.classList.add('video-art');
-    document.querySelector('.art-frame')?.classList.add('is-video');
-    artVideo.onloadeddata = () => {
-      if (url !== artUrl) return;
-      if (playing) artVideo.play?.().catch(() => {});
-      artMedia = artVideo;
-      artReady = true;
-      bgDirty = true;
-      wall.classList.add('art-ready');
-      wall.classList.remove('anim-art');
-      bg.classList.add('art-ready');
-      bg.classList.remove('anim-ready');
-      motionLine = -1;
-      snapshotSig = '';
-      refreshWallState();
-    };
-    artVideo.src = url;
-    refreshWallState();
-    applyPalette();
-    return;
+  if (url === artUrl && artReady) return;
+  const oldUrl = artReady ? artUrl : '';
+  artUrl = url;
+  artMime = mime || '';
+  artReady = false;
+  const showPrev = !!oldUrl && oldUrl !== url && !!artFrameEl;
+  if (showPrev) {
+    clearTimeout(artTxTimer);
+    artFrameEl.classList.remove('has-old', 'tx-run', ...TRANSITIONS.map((t) => `tx-${t}`));
+    artPrev.src = oldUrl;
+    void artFrameEl.offsetWidth;
+    artFrameEl.classList.add('has-old');
   }
-  stopVideo(artVideo);
-  stopVideo(bgVideo);
   const probe = new Image();
   probe.onload = () => {
     if (url !== artUrl) return;
+    artImg.onload = () => {
+      if (url !== artUrl) return;
+      bgDirty = true;
+      if (!isLive) scheduleWall(0);
+    };
     artImg.src = url;
-    artGlow.src = url;
-    artMedia = artImg;
     artReady = true;
+    artTone = analyzeArt(probe) || emptyTone();
     bgDirty = true;
-    const anim = artAnimated;
-    if (anim) bgAnim.src = url;
-    else bgAnim.removeAttribute('src');
     wall.classList.add('art-ready');
-    wall.classList.toggle('anim-art', anim);
     bg.classList.add('art-ready');
-    bg.classList.toggle('anim-ready', anim);
-    motionLine = -1;
     snapshotSig = '';
+    snapDue = true;
+    playArtTransition(txName(), txMs());
+    refreshWallState();
+    applyPalette();
+    if (!isLive) scheduleWall(0);
   };
   probe.onerror = () => {
-    if (url === artUrl) artUrl = '';
+    if (url === artUrl) {
+      artUrl = '';
+      artReady = false;
+    }
   };
   probe.src = url;
+  void animated;
+}
+
+// Keep the previous clip on screen while the new track's clip check is still
+// on its way. A checked event with no clip clears it at once.
+function fadeOldViz(key) {
+  clearTimeout(vizHoldTimer);
+  vizHoldTimer = setTimeout(() => {
+    if (vizKey && vizKey !== key && !pendingVizUrl) clearViz();
+  }, 30000);
+}
+
+// Blur and colour are baked into the 128x72 visualiser canvas (shared/viz.js).
+// The decode-only videos stay 2x2 px: nothing big is ever filtered by CSS.
+function applyVizLook() {
+  viz.configure(settings);
+}
+
+window.addEventListener('resize', () => {
+  applyVizLook();
+  bgDirty = true;
+});
+
+function setViz(key, mime, url) {
+  if (!key) return;
+  if (!url || !/^video\//i.test(mime || '')) {
+    if (vizUrl || pendingVizUrl || vizReady) clearViz();
+    return;
+  }
+  if (url === vizUrl && vizReady) return;
+  if (url === pendingVizUrl) return;
+  clearTimeout(vizHoldTimer);
+  vizHoldTimer = 0;
+  pendingVizUrl = url;
+  // Load into the idle element while the current clip keeps playing.
+  const target = vizReady ? otherViz() : activeViz();
+  target.classList.remove('is-on');
+  target.onloadeddata = null;
+  target.onerror = null;
+  try {
+    target.pause();
+  } catch (err) {
+  }
+  target.onloadeddata = () => {
+    if (pendingVizUrl !== url) return;
+    target.onloadeddata = null;
+    target.onerror = null;
+    const from = vizReady && activeViz() !== target ? activeViz() : null;
+    vizEl = target === artVideoB ? 'b' : 'a';
+    vizKey = key;
+    vizUrl = url;
+    vizMime = mime || '';
+    vizReady = true;
+    pendingVizUrl = '';
+    target.muted = true;
+    try {
+      target.currentTime = 0;
+    } catch (err) {
+    }
+    // Blur and colour live in the canvas renderer; the canvas keeps the last
+    // frame as a short crossfade so the clip switch never flashes.
+    if (from && from !== target) from.after(target);
+    viz.configure(settings);
+    viz.attach(target);
+    target.classList.add('is-on');
+    if (playing && !document.hidden) target.play?.().catch(() => {});
+    if (viz.hasFrame) bg.classList.add('viz-live');
+    bgDirty = true;
+    if (from && from !== target) {
+      setTimeout(() => {
+        if (vizEl !== (from === artVideoB ? 'b' : 'a')) resetVizEl(from);
+      }, 480);
+    }
+    snapshotSig = '';
+    snapDue = true;
+    refreshWallState();
+    applyPalette();
+    if (!isLive) scheduleWall(0);
+  };
+  target.onerror = () => {
+    if (pendingVizUrl !== url) return;
+    // A public CDN that drops its CORS header still plays, just without the
+    // colour grade and the lock screen snapshot.
+    if (target.hasAttribute('crossorigin')) {
+      target.removeAttribute('crossorigin');
+      target.__noCors = true;
+      target.src = url;
+      try {
+        target.load?.();
+      } catch (err) {
+      }
+      return;
+    }
+    pendingVizUrl = '';
+  };
+  target.__noCors = false;
+  target.crossOrigin = 'anonymous';
+  target.src = url;
+  try {
+    target.load?.();
+  } catch (err) {
+  }
+  refreshWallState();
+}
+
+function clearArt() {
+  artKey = '';
+  artPending = '';
+  clearCover();
+  clearViz();
+  snapshotSig = '';
+  bgDirty = true;
   refreshWallState();
   applyPalette();
 }
@@ -400,42 +611,69 @@ function setArt(a) {
 let artReq = 0;
 async function ensureArt() {
   const key = player?.trackKey || '';
-  if (key === artKey) return;
-  const req = ++artReq;
   if (!key) {
-    setArt(null);
+    if (artKey) clearArt();
     return;
   }
+  if (key === artKey || key === artPending) return;
+  artPending = key;
+  const req = ++artReq;
   const a = await artworkFor(key, player.track).catch(() => null);
-  if (req !== artReq) return;
-  artKey = key;
-  setArt(a ? { key, url: a.url, mime: a.mime || '', animated: !!a.animated } : null);
+  if (req !== artReq || artPending !== key) return;
+  if (player?.trackKey !== key) return;
+  if (a && (a.url || a.vizUrl)) {
+    artPending = '';
+    setCover(key, a.url || '', a.mime || '', !!a.animated);
+    if (a.vizUrl) setViz(key, a.vizMime || '', a.vizUrl);
+    else if (a.vizChecked) {
+      if (vizKey && vizKey !== key && !pendingVizUrl) clearViz();
+    } else if (vizKey && vizKey !== key && !pendingVizUrl) fadeOldViz(key);
+  }
+
 }
 
-/* ── Flowing album-colour backdrop (static covers) ─────────── */
 
-// Drawn tiny and pre-blurred: the browser's smooth upscale turns it into a
-// soft gradient for almost no GPU cost (no full-screen blur filter needed).
-const BG_W = 320;
-const BG_H = 180;
+const BACKDROP_SIZE = { '720p': [320, 180], '1080p': [480, 270], '1440p': [640, 360] };
+const SNAP_SIZE = { '720p': [1280, 720], '1080p': [1920, 1080], '1440p': [2560, 1440] };
+let BG_W = 480;
+let BG_H = 270;
 bgCanvas.width = BG_W;
 bgCanvas.height = BG_H;
+let wallVizFrame = true;
 
-function drawBackdrop(t) {
-  // Same draw as the app window, so both backdrops match.
-  let src = null;
-  if (artVideoActive) {
-    if (artVideo.readyState >= 2 && artVideo.videoWidth) src = artVideo;
-  } else if (!artAnimated && artReady && artImg.naturalWidth) {
-    src = artImg;
-  }
-  paintBackdrop(bgx, BG_W, BG_H, t, src);
+function usageLayers() {
+  return settings?.usageMode === 'eco' ? 2 : 3;
 }
 
-/* ── Lyric style mounting ──────────────────────────────────── */
+function fpsTarget() {
+  return Math.min(120, Math.max(24, Number(settings?.fps) || 60));
+}
+
+function applyWallBackdropSize() {
+  const [w, h] = BACKDROP_SIZE[settings?.renderQuality] || BACKDROP_SIZE['1080p'];
+  if (bgCanvas.width === w && bgCanvas.height === h) return;
+  BG_W = w;
+  BG_H = h;
+  bgCanvas.width = w;
+  bgCanvas.height = h;
+  bgDirty = true;
+}
+
+function videoLive() {
+  return !!(vizReady && viz.hasFrame);
+}
+
+function backdropSource() {
+  if (artReady && artImg.naturalWidth) return artImg;
+  return null;
+}
+
+function drawBackdrop(t) {
+  paintBackdrop(bgx, BG_W, BG_H, t, backdropSource(), backdropBlur(settings, BG_W / 480), usageLayers());
+}
+
 
 function baseFor() {
-  // Same lyric base as the app preview, so text is the same size on both.
   return parseFloat(LYRIC_BASE);
 }
 
@@ -445,13 +683,38 @@ function pointer() {
   return { x: c.x - (window.screenX || 0), y: c.y - (window.screenY || 0) };
 }
 
-function ensureMount(force = false) {
-  styleId = settings?.style || 'karaoke';
+let lyricTxTimer = 0;
+
+function playLyricTx(name, ms) {
+  if (!host) return;
+  document.querySelectorAll('.lyrics-ghost').forEach((n) => n.remove());
+  if (name !== 'none' && host.childElementCount) {
+    const ghost = host.cloneNode(true);
+    ghost.removeAttribute('id');
+    ghost.classList.add('lyrics-ghost');
+    ghost.classList.remove(...TRANSITIONS.map((t) => `tx-${t}`));
+    ghost.style.setProperty('--tx-ms', `${ms}ms`);
+    host.parentElement?.appendChild(ghost);
+    setTimeout(() => ghost.remove(), ms + 80);
+  }
+  host.style.setProperty('--tx-ms', `${ms}ms`);
+  host.classList.remove(...TRANSITIONS.map((t) => `tx-${t}`));
+  clearTimeout(lyricTxTimer);
+  if (name !== 'none') {
+    void host.offsetWidth;
+    host.classList.add(`tx-${name}`);
+    lyricTxTimer = setTimeout(() => host.classList.remove(...TRANSITIONS.map((t) => `tx-${t}`)), ms + 80);
+  }
+}
+
+function ensureMount(force = false, animate = false) {
+  styleId = settings?.style || 'liner';
   const base = baseFor();
   const cfg = styleCfgFor(styleId);
-  const key = `${styleId}|${lyricsKey}|${base}|${settings?.font}|${settings?.size}|${JSON.stringify(cfg)}`;
+  const key = `${styleId}|${lyricsKey}|${base}|${settings?.font}|${settings?.size}|${settings?.highlightFx || 'sweep'}|${JSON.stringify(cfg)}`;
   if (!force && key === mountKey && mount) return;
   mountKey = key;
+  if (animate) playLyricTx(txName(), txMs());
   mount = null;
   bgDirty = true;
   motionLayer = null;
@@ -475,6 +738,8 @@ function ensureMount(force = false) {
     base: `${base}px`,
     pointer,
     styleCfg: cfg,
+    highlightFx: settings?.highlightFx || 'sweep',
+    paletteNow,
   });
   if (motionLayer) {
     applyVars(motionLayer, palette, fontStackFor(settings || {}), settings?.size ?? 1);
@@ -491,13 +756,11 @@ function refreshWallState() {
   wall.classList.toggle('lumen-on', hasTrack && settings?.ambient !== false);
 }
 
-/* ── State updates ─────────────────────────────────────────── */
 
 let snapDue = false;
 let snapshotSig = '';
 let lastSnapAt = 0;
 let snapBusy = false;
-
 let customFontPending = false;
 
 function applySettings(next) {
@@ -506,9 +769,9 @@ function applySettings(next) {
   if (fontId.startsWith('custom:') && !CUSTOM_FONTS.some((f) => f.id === fontId) && !customFontPending) {
     customFontPending = true;
     loadCustomFonts()
-      .then((list) => {
+      .then(() => {
         customFontPending = false;
-        if (settings && settings.font === fontId && list.some((f) => f.id === fontId)) {
+        if (settings && settings.font === fontId) {
           snapshotSig = '';
           ensureMount();
           refreshWallState();
@@ -521,27 +784,24 @@ function applySettings(next) {
   const prevStyle = settings?.style;
   const lookOf = (v) =>
     v
-      ? JSON.stringify([
-          v.blurStrength,
-          v.blurType,
-          v.clockX,
-          v.clockY,
-          v.showClock,
-          v.artX,
-          v.artY,
-          v.artSize,
-          v.lyricX,
-          v.lyricY,
-          v.markX,
-          v.markY,
-          v.clockColor,
-        ])
+      ? JSON.stringify([v.blurStrength, v.blurType, v.clockX, v.clockY, v.showClock, v.artX, v.artY, v.artSize, v.lyricX, v.lyricY, v.markX, v.markY, v.clockColor])
       : '';
   const prevLook = lookOf(settings);
+  const prevQuality = settings?.renderQuality;
   settings = { ...next };
+  applyWallBackdropSize();
+  bgDirty = true;
+  applyVizLook();
+  if (prevQuality !== settings.renderQuality) {
+    snapshotSig = '';
+    snapDue = true;
+  }
+  root.style.setProperty('--tx-ms', `${txMs()}ms`);
+  applyPlacement();
   if (prevStyle !== settings.style || prevLook !== lookOf(settings)) {
     snapshotSig = '';
     snapDue = true;
+    if (!isLive) scheduleWall(0);
   }
   applyPalette();
   ensureMount();
@@ -550,37 +810,54 @@ function applySettings(next) {
 
 function applyPlayer(p) {
   if (!p) return;
+  if ((player?.trackKey || '') !== (p.trackKey || '')) {
+    // New song: never keep the last cover's colour while the new art loads.
+    artTone = emptyTone();
+    clearTimeout(vizHoldTimer);
+    vizHoldTimer = 0;
+  }
   player = p;
   playerAt = performance.now();
   playerBase = p.positionMs || 0;
   playing = !!p.playing;
   const raw = p.lyrics;
   const stateOk = (p.lyricsState === 'word' || p.lyricsState === 'line') && raw && p.track;
-  const lk = stateOk ? `${p.track.title}|${raw.wordSynced ? 'w' : 'l'}|${raw.lines.length}|${raw.lines[0]?.startMs ?? 0}` : '';
-  if (lk !== lyricsKey) {
-    lyricsKey = lk;
-    lyrics = stateOk ? prepareLyrics(raw) : null;
-    snapshotSig = '';
-    buildLumenWords();
-    // Refresh the palette first so the new style mounts with the cover colours.
-    applyPalette();
-    ensureMount();
-  } else if (lyrics && stateOk) {
-    lyrics = prepareLyrics(raw);
+  if (stateOk) {
+    const lk = `${p.trackKey}|${p.track.title}|${raw.wordSynced ? 'w' : 'l'}|${raw.lines.length}|${raw.lines[0]?.startMs ?? 0}`;
+    if (lk !== lyricsKey) {
+      lyricsKey = lk;
+      lyrics = prepareLyrics(raw);
+      snapshotSig = '';
+      buildLumenWords();
+      applyPalette();
+      ensureMount(false, true);
+    } else {
+      lyrics = prepareLyrics(raw);
+    }
+  } else if (!p.track || p.lyricsState === 'none' || p.lyricsState === 'idle') {
+
+
+    if (lyricsKey) {
+      lyricsKey = '';
+      lyrics = null;
+      snapshotSig = '';
+      buildLumenWords();
+      applyPalette();
+      ensureMount();
+    }
   }
-  if (!playing) {
-    resetLumenPulse();
-    artVideo.pause?.();
-  } else if (artVideoActive && artVideo.src && artVideo.readyState >= 2 && artVideo.paused) {
-    artVideo.play?.().catch(() => {});
-  }
+  if (!playing) resetLumenPulse();
+  syncWallVideo();
   ensureArt();
   applyPalette();
   refreshWallState();
+  bgDirty = true;
+  if (!isLive) scheduleWall(0);
 }
 
 function applyTick(tk) {
   if (!tk || !player || tk.trackKey !== player.trackKey) return;
+  const wasPlaying = playing;
   const moved = Math.abs((tk.positionMs || 0) - playerBase) > 400;
   playerBase = tk.positionMs || 0;
   playing = !!tk.playing;
@@ -590,305 +867,82 @@ function applyTick(tk) {
     player.durationMs = tk.durationMs;
     if (player.track) player.track.durationMs = tk.durationMs;
   }
-  // Paused seek: refresh the still frame so the shown line stays in sync.
-  if (!playing && moved) bgDirty = true;
   if (!playing) {
     resetLumenPulse();
-    artVideo.pause?.();
-  } else if (artVideoActive && artVideo.src && artVideo.readyState >= 2 && artVideo.paused) {
-    artVideo.play?.().catch(() => {});
-    bgDirty = true;
+    if (moved || wasPlaying) bgDirty = true;
   }
+  syncWallVideo();
+  if (!isLive && (moved || wasPlaying !== playing)) scheduleWall(0);
 }
 
-/* ── Snapshot for lock screen + static desktop ─────────────── */
 
-function hexA(hex, a) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
-  if (!m) return `rgba(255,255,255,${a})`;
-  const n = parseInt(m[1], 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
-
-function rr(c, x, y, w, h, r) {
-  const rad = Math.min(r, w / 2, h / 2);
-  c.beginPath();
-  c.moveTo(x + rad, y);
-  c.arcTo(x + w, y, x + w, y + h, rad);
-  c.arcTo(x + w, y + h, x, y + h, rad);
-  c.arcTo(x, y + h, x, y, rad);
-  c.arcTo(x, y, x + w, y, rad);
-  c.closePath();
-}
-
-function drawCover(c, img, x, y, w, h) {
-  const iw = img.videoWidth || img.naturalWidth;
-  const ih = img.videoHeight || img.naturalHeight;
-  if (!iw || !ih) return;
-  const s = Math.max(w / iw, h / ih);
-  const sw = w / s;
-  const sh = h / s;
-  c.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
-}
-
-function wrapWords(c, words, maxW) {
-  const rows = [];
-  let cur = [];
-  let w = 0;
-  const sp = c.measureText(' ').width;
-  for (const word of words) {
-    const ww = c.measureText(word.text).width;
-    if (cur.length && w + sp + ww > maxW) {
-      rows.push({ words: cur, width: w });
-      cur = [];
-      w = 0;
-    }
-    w += (cur.length ? sp : 0) + ww;
-    cur.push({ ...word, w: ww });
-  }
-  if (cur.length) rows.push({ words: cur, width: w });
-  return rows;
-}
-
-function lowBlurCanvas(img, w, h, blurPx, t) {
-  const low = lowBlurCanvas.c || (lowBlurCanvas.c = document.createElement('canvas'));
-  low.width = w;
-  low.height = h;
-  const l = low.getContext('2d');
-  l.filter = 'none';
-  l.globalAlpha = 1;
-  l.fillStyle = '#08080c';
-  l.fillRect(0, 0, w, h);
-  for (let i = 0; i < 3; i++) {
-    const ang = i * 2.1 + Math.sin(t * 0.05 + i * 1.7) * 0.16;
-    const sc = (i === 0 ? 2.0 : 1.7) + Math.sin(t * 0.045 + i * 2.3) * 0.05;
-    const ox = Math.sin(t * 0.04 + i * 1.9) * w * 0.05;
-    const oy = Math.cos(t * 0.035 + i * 2.4) * h * 0.06;
-    const side = Math.max(w, h) * sc;
-    l.save();
-    l.translate(w / 2 + ox, h / 2 + oy);
-    l.rotate(ang);
-    l.globalAlpha = i === 0 ? 1 : i === 1 ? 0.68 : 0.58;
-    const hue = i === 0 ? '' : i === 1 ? ' hue-rotate(-18deg)' : ' hue-rotate(22deg)';
-    l.filter = `blur(${blurPx}px) saturate(1.55) brightness(0.7) contrast(1.06)${hue}`;
-    l.drawImage(img, -side / 2, -side / 2, side, side);
-    l.restore();
-  }
-  l.filter = 'none';
-  l.globalAlpha = 1;
-  return low;
-}
-
-function drawSnapshotCanvas(t) {
-  const snap = drawSnapshotCanvas.c || (drawSnapshotCanvas.c = document.createElement('canvas'));
-  const W = 1920;
-  const H = 1080;
+function drawSnapshotCanvas(src) {
+    const snap = drawSnapshotCanvas.c || (drawSnapshotCanvas.c = document.createElement('canvas'));
+  const [W, H] = SNAP_SIZE[settings?.renderQuality] || SNAP_SIZE['1080p'];
   if (snap.width !== W) snap.width = W;
   if (snap.height !== H) snap.height = H;
   const c = snap.getContext('2d');
-  const pal = palette;
   c.filter = 'none';
-  c.globalAlpha = 1;
-  c.fillStyle = '#08080c';
-  c.fillRect(0, 0, W, H);
 
-  const src = artMedia || artImg;
-  const hasArt = artReady && !!src && (src.videoWidth || src.naturalWidth) > 0;
-  // Same backdrop painter as the app and the live wallpaper.
+  c.globalAlpha = 1;
+  c.fillStyle = '#081120';
+  c.fillRect(0, 0, W, H);
+  if (!src) return '';
   const base = drawSnapshotCanvas.base || (drawSnapshotCanvas.base = document.createElement('canvas'));
-  base.width = 320;
-  base.height = 180;
-  paintBackdrop(base.getContext('2d', { alpha: false }), 320, 180, t, hasArt ? src : null);
+  base.width = 480;
+  base.height = 270;
+  const bctx = base.getContext('2d', { alpha: false });
+
+  paintBackdrop(bctx, 480, 270, 1.5, src === 'viz' ? null : src, backdropBlur(settings), 3);
+  if (src === 'viz') {
+    // The 128x72 visualiser canvas already holds the blurred, graded frame.
+    bctx.imageSmoothingEnabled = true;
+    bctx.imageSmoothingQuality = 'high';
+    bctx.drawImage(viz.canvas, 0, 0, 480, 270);
+  }
   c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = 'high';
   c.drawImage(base, 0, 0, W, H);
 
-  // Wash + shade over the backdrop.
-  const wash = c.createRadialGradient(W * 0.18, H * 0.06, 40, W * 0.18, H * 0.06, W * 0.7);
-  wash.addColorStop(0, hexA(pal.highlight, artAnimated ? 0.14 : 0.36));
-  wash.addColorStop(0.7, 'rgba(0,0,0,0)');
-  c.fillStyle = wash;
-  c.fillRect(0, 0, W, H);
-  const shade = c.createLinearGradient(0, 0, 0, H);
-  shade.addColorStop(0, artAnimated ? 'rgba(5,5,9,0.36)' : 'rgba(5,5,9,0.34)');
-  shade.addColorStop(0.22, 'rgba(5,5,9,0.08)');
-  shade.addColorStop(0.46, 'rgba(5,5,9,0.06)');
-  shade.addColorStop(0.62, 'rgba(5,5,9,0.3)');
-  shade.addColorStop(0.78, 'rgba(5,5,9,0.62)');
-  shade.addColorStop(1, 'rgba(4,4,8,0.9)');
-  c.fillStyle = shade;
-  c.fillRect(0, 0, W, H);
-  const vig = c.createRadialGradient(W / 2, H * 0.38, H * 0.36, W / 2, H * 0.38, W * 0.74);
+  const vig = c.createRadialGradient(W / 2, H * 0.46, H * 0.42, W / 2, H * 0.46, W * 0.78);
   vig.addColorStop(0, 'rgba(0,0,0,0)');
-  vig.addColorStop(1, 'rgba(0,0,0,0.4)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.3)');
   c.fillStyle = vig;
   c.fillRect(0, 0, W, H);
-
-  // Clock + date at the top, lock-screen style.
-  const clock = clockTime.textContent || '';
-  const date = clockDate.textContent || '';
-  if ((clock || date) && settings?.showClock !== false) {
-    c.font = '700 52px "Figtree", "Segoe UI", sans-serif';
-    c.textBaseline = 'alphabetic';
-    c.textAlign = 'left';
-    const ct = c.measureText(clock).width;
-    const gap = 28;
-    c.font = '800 52px "Figtree", "Segoe UI", sans-serif';
-    const dd = c.measureText(date).width;
-    const clockCx = (W * (Number(settings?.clockX ?? 50))) / 100;
-    const clockY = (H * (Number(settings?.clockY ?? 5))) / 100 + 42;
-    let x = clockCx - (ct + gap + dd) / 2;
-    c.save();
-    c.font = '700 52px "Figtree", "Segoe UI", sans-serif';
-    c.lineWidth = 2.2;
-    const clockCol = settings?.clockColor || '#ffffff';
-    c.strokeStyle = clockCol;
-    c.shadowColor = 'rgba(0,0,0,0.42)';
-    c.shadowBlur = 16;
-    c.strokeText(clock, x, clockY);
-    c.restore();
-    x += ct + gap;
-    c.font = '800 52px "Figtree", "Segoe UI", sans-serif';
-    c.fillStyle = clockCol;
-    c.shadowColor = 'rgba(0,0,0,0.42)';
-    c.shadowBlur = 16;
-    c.fillText(date, x, clockY);
-    c.shadowColor = 'transparent';
-    c.shadowBlur = 0;
-  }
-
-  // Album art card: static covers and Canvas videos (GIF art fills the screen).
-  if (hasArt && (!artAnimated || artVideoActive)) {
-    const box = Math.round(466 * Math.max(0.5, Math.min(1.6, Number(settings?.artSize ?? 1))));
-    const bx = (W * Number(settings?.artX ?? 50)) / 100 - box / 2;
-    const by = (H * Number(settings?.artY ?? 36)) / 100 - box / 2;
-    // Bloom from a tiny blurred thumbnail, scaled up: cheap and soft.
-    const bloom = drawSnapshotCanvas.bloom || (drawSnapshotCanvas.bloom = document.createElement('canvas'));
-    bloom.width = 40;
-    bloom.height = 40;
-    const bl = bloom.getContext('2d');
-    bl.globalAlpha = 1;
-    bl.filter = 'none';
-    bl.drawImage(src, 0, 0, 40, 40);
-    c.save();
-    c.globalAlpha = 0.5;
-    c.imageSmoothingEnabled = true;
-    rr(c, bx - 34, by - 34, box + 68, box + 68, 62);
-    c.clip();
-    c.drawImage(bloom, bx - 34, by - 34, box + 68, box + 68);
-    c.restore();
-    c.save();
-    c.shadowColor = 'rgba(0,0,0,0.55)';
-    c.shadowBlur = 60;
-    c.shadowOffsetY = 24;
-    rr(c, bx, by, box, box, 34);
-    c.fillStyle = '#101016';
-    c.fill();
-    c.restore();
-    c.save();
-    rr(c, bx, by, box, box, 34);
-    c.clip();
-    drawCover(c, src, bx, by, box, box);
-    c.restore();
-    c.save();
-    rr(c, bx + 1, by + 1, box - 2, box - 2, 33);
-    c.strokeStyle = 'rgba(255,255,255,0.16)';
-    c.lineWidth = 2;
-    c.stroke();
-    c.restore();
-  }
-
-  // Lyrics.
-  if (lyrics && lyrics.lines.length) {
-    const fontStack = fontById(settings?.font || 'sf-pro').stack;
-    const li = lineAt(lyrics, t);
-    c.textBaseline = 'alphabetic';
-    c.textAlign = 'left';
-    if (li >= 0 && lyrics.lines[li]) {
-      const line = lyrics.lines[li];
-      const ws = line.words || [];
-      let wi = -1;
-      for (let j = 0; j < ws.length; j++) if (ws[j].startMs <= t) wi = j;
-      const fs = 60;
-      c.font = `800 ${fs}px ${fontStack}`;
-      c.shadowColor = 'rgba(0,0,0,0.55)';
-      c.shadowBlur = 24;
-      c.shadowOffsetY = 4;
-      const crawlX = (W * Math.max(0, Math.min(100, Number(settings?.lyricX ?? 50)))) / 100;
-      const crawlY = (H * Math.max(0, Math.min(100, Number(settings?.lyricY ?? 60.5)))) / 100;
-      const rows = wrapWords(c, ws, 1560);
-      const rowH = fs * 1.24;
-      const total = rows.length * rowH;
-      let y = Math.max(crawlY + 37, crawlY + 113 - (total - rowH) / 2);
-      for (const row of rows) {
-        let x = crawlX - row.width / 2;
-        for (const w of row.words) {
-          const j = ws.indexOf(w);
-          const done = j < wi;
-          const now = j === wi;
-          c.fillStyle = now ? pal.highlight : done ? pal.text : hexA(pal.text, 0.56);
-          c.fillText(w.text, x, y);
-          x += w.w + c.measureText(' ').width;
-        }
-        y += rowH;
-      }
-      const next = lyrics.lines[li + 1];
-      if (next) {
-        c.font = `700 ${Math.round(fs * 0.7)}px ${fontStack}`;
-        c.fillStyle = hexA(pal.text, 0.4);
-        const nrows = wrapWords(c, next.words || [], 1400);
-        let ny = y + 12;
-        for (const row of nrows.slice(0, 1)) {
-          c.fillText(row.words.map((w) => w.text).join(' '), crawlX - row.width / 2, ny);
-          ny += rowH * 0.8;
-        }
-      }
-      c.shadowColor = 'transparent';
-      c.shadowBlur = 0;
-    }
-  }
-  // Stamped watermark, placed by markX/markY (same mark as the app signature).
-  if (player?.track) {
-    const wf = fontStackFor(settings || {});
-    const mx = (W * Math.max(0, Math.min(100, Number(settings?.markX ?? 92)))) / 100;
-    const my = (H * Math.max(0, Math.min(100, Number(settings?.markY ?? 5)))) / 100;
-    const size = 42;
-    const gap = 16;
-    c.save();
-    c.textAlign = 'left';
-    c.textBaseline = 'alphabetic';
-    c.font = `800 46px ${wf}`;
-    const tw = c.measureText('Stamped').width;
-    const sx = mx - (size + gap + tw) / 2;
-    const baseY = my + 44;
-    c.shadowColor = 'rgba(0,0,0,0.5)';
-    c.shadowBlur = 20;
-    c.shadowOffsetY = 2;
-    c.fillStyle = hexA(pal.highlight || pal.text || '#f3ead8', 0.92);
-    c.fillText('Stamped', sx + size + gap, baseY);
-    c.translate(sx, baseY - size + 8);
-    c.scale(size / 32, size / 32);
-    c.strokeStyle = c.fillStyle;
-    c.lineWidth = 2.2;
-    c.beginPath();
-    c.roundRect(2.5, 2.5, 27, 27, 9);
-    c.stroke();
-    c.fill(new Path2D(S_MARK_PATH));
-    c.restore();
-  }
-  // JPEG keeps the lock-screen refresh cheap (about 10x smaller than PNG).
-  return snap.toDataURL('image/jpeg', 0.86);
+  return snap.toDataURL('image/jpeg', 0.9);
 }
 
-function maybeSnapshot(t) {
-  if (!settings || settings.wallpaper === false) return;
-  const li = lyrics ? lineAt(lyrics, t) : -1;
-  const sig = `${artUrl ? artKey : 'noart'}|${lyricsKey}|${li}|${player?.track?.title || ''}|${clockTime.textContent}`;
+function snapshotSource() {
+  // Same backdrop as on screen: the blurred visualiser frame when a clip is
+  // live, otherwise the blurred cover art.
+  if (vizReady && viz.hasFrame && !viz.tainted) return 'viz';
+  if (artReady && artImg.naturalWidth) return artImg;
+  return null;
+}
+
+function maybeSnapshot() {
+  if (!settings || settings.wallpaper === false) {
+    snapDue = false;
+    return;
+  }
+  const src = snapshotSource();
+  if (!src) {
+    snapDue = false;
+    return;
+  }
+  const pal = palette || DEFAULT_PALETTE;
+
+
+  const sig = `${artKey}|${artUrl ? 1 : 0}|${artReady ? 1 : 0}|${src === 'viz' ? `v|${vizKey}|${viz.hasFrame ? 1 : 0}` : 'c'}|${settings.renderQuality || '1080p'}|${JSON.stringify([
+    settings.blurStrength ?? 60,
+    settings.blurType || 'gaussian',
+  ])}|${pal.highlight || ''}|${pal.secondary || ''}`;
   if (sig === snapshotSig) {
     snapDue = false;
     return;
   }
   const now = performance.now();
-  const wait = Math.max(0, 1400 - (now - lastSnapAt));
+  const wait = Math.max(0, 1200 - (now - lastSnapAt));
   if (snapBusy || wait > 0) {
     snapDue = true;
     return;
@@ -897,15 +951,27 @@ function maybeSnapshot(t) {
   snapshotSig = sig;
   lastSnapAt = now;
   snapBusy = true;
-  const url = drawSnapshotCanvas(t);
+  let url = '';
+  try {
+    url = drawSnapshotCanvas(src);
+  } catch (err) {
+    console.error('snapshot draw failed', err);
+  }
+  if (!url) {
+    snapBusy = false;
+    snapshotSig = '';
+    return;
+  }
   invoke('push_snapshot', { png: url })
-    .catch((err) => console.error('push_snapshot failed', err))
+    .catch((err) => {
+      console.error('push_snapshot failed', err);
+      snapshotSig = '';
+    })
     .finally(() => {
       snapBusy = false;
     });
 }
 
-/* ── Frame loop ────────────────────────────────────────────── */
 
 let lastLine = -2;
 let wallRaf = 0;
@@ -924,11 +990,12 @@ function scheduleWall(delay) {
   }
 }
 
-/// Live lyric motion needs 60 fps; a quiet desktop only gets a slow heartbeat
-/// (clock, lock-screen snapshot), so the idle wallpaper costs almost nothing.
+
 function isLiveNow() {
-  return !!(player?.track && playing && mount && lyrics && lyrics.lines.length);
+  return !!(player?.track && playing);
 }
+
+let lastWallRender = 0;
 
 function frame(now) {
   if (document.hidden || !settings) {
@@ -940,16 +1007,27 @@ function frame(now) {
     isLive = live;
     wall.classList.toggle('is-live', live);
     bgDirty = true;
-    snapDue = true;
     if (!live) resetLumenPulse();
+    lastWallRender = 0;
+  }
+  if (live) {
+    const gap = 1000 / fpsTarget();
+    if (lastWallRender && now - lastWallRender < gap - 1.5) {
+      scheduleWall(0);
+      return;
+    }
+    lastWallRender = now;
   }
   const t = clockNow(now);
   const tt = t + (player?.shiftSecs || 0) * 1000;
   if (live) {
-    // Backdrop redraws every frame (60 fps) at the same 320x180 size as the app.
-    lastBgDraw = now;
+    const elapsed = lastFrameAt ? now - lastFrameAt : 16;
+    lastFrameAt = now;
+    if (!videoLive() && (!lastBgDraw || now - lastBgDraw >= 66)) {
+      lastBgDraw = now;
+      drawBackdrop(now / 1000);
+    }
     bgDirty = false;
-    drawBackdrop(now / 1000);
     updateLumenPulse(now, tt);
     if (mount) {
       try {
@@ -963,16 +1041,14 @@ function frame(now) {
       motionLine = li;
       if (li >= 0 && motionLayer) playMotion(motionLayer, settings.textMotion || 'smooth');
     }
-    if (li !== lastLine) {
-      lastLine = li;
-      snapDue = true;
-    }
+    lastLine = li;
+    void elapsed;
   } else if (bgDirty) {
-    // Static idle wallpaper: draw the backdrop once, then rest.
     bgDirty = false;
     lastBgDraw = now;
-    drawBackdrop(now / 1000);
-    // Paused song: still show the current lyric line, not a blank stage.
+    lastFrameAt = now;
+    if (!videoLive()) drawBackdrop(now / 1000);
+
     if (mount && lyrics && lyrics.lines.length) {
       try {
         mount.update(tt);
@@ -981,7 +1057,7 @@ function frame(now) {
       }
     }
   }
-  if (snapDue) maybeSnapshot(tt);
+  if (snapDue) maybeSnapshot();
   scheduleWall(live ? 0 : 900);
 }
 
@@ -993,9 +1069,14 @@ async function init() {
   await on('player:tick', (tk) => applyTick(tk));
   await on('artwork:changed', (a) => {
     if (!a || !a.key) return;
-    if (player && a.key !== player.trackKey) return;
-    artKey = a.key;
-    setArt({ key: a.key, url: a.dataUrl || a.url || '', mime: a.mime || '', animated: !!a.animated });
+    if (player?.trackKey && a.key !== player.trackKey) return;
+    rememberArt(a.key, a);
+    artPending = '';
+    setCover(a.key, a.dataUrl || a.url || '', a.mime || '', !!a.animated);
+    if (a.visualiserUrl) setViz(a.key, a.visualiserMime || 'video/mp4', a.visualiserUrl);
+    else if (a.visualiserChecked && vizKey && vizKey !== a.key && !pendingVizUrl) clearViz();
+    else if (!a.visualiserChecked && vizKey && vizKey !== a.key && !pendingVizUrl) fadeOldViz(a.key);
+    if (!isLive) scheduleWall(0);
   });
   await loadCustomFonts().catch(() => {});
   const boot = await invoke('get_boot_state');
@@ -1008,9 +1089,11 @@ async function init() {
 
 window.addEventListener('resize', () => {
   if (!settings) return;
+  applyPlacement();
   ensureMount(true);
   snapshotSig = '';
   snapDue = true;
+  scheduleWall(0);
 });
 
 init().catch((err) => console.error('wallpaper init failed', err));

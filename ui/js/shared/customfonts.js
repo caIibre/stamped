@@ -1,7 +1,7 @@
 import { invoke, isTauri } from './bridge.js';
 import { setCustomFonts, ensureCustomFont } from './catalog.js';
 
-/// Maps a Rust FontOut into the shape the font picker and lyric styles use.
+
 export function toFontEntry(f) {
   return {
     id: `custom:${f.id}`,
@@ -16,13 +16,13 @@ export function toFontEntry(f) {
   };
 }
 
-/// Registers a font descriptor as a live FontFace and returns its entry.
+
 export async function registerCustomFont(entry) {
   const ok = await ensureCustomFont(entry);
   return ok ? entry : null;
 }
 
-/// Loads every saved custom font from disk and registers it as a FontFace.
+
 export async function loadCustomFonts() {
   if (!isTauri) {
     setCustomFonts([]);

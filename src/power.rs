@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static AWAKE: AtomicBool = AtomicBool::new(false);
 
-/// Keeps the display and system awake while `want` is true.
+
 pub fn sync(want: bool) {
     if AWAKE.swap(want, Ordering::SeqCst) == want {
         return;
@@ -24,5 +24,5 @@ fn set_awake(want: bool) {
 
 #[cfg(not(windows))]
 fn set_awake(_want: bool) {
-    // On macOS and Linux the overlay itself does not hold a sleep assertion.
+
 }

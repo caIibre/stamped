@@ -9,9 +9,9 @@ use super::model::Lyrics;
 use super::parse;
 
 const UA: &str = "Stamped/2.2 (https://discord.gg/dyhF7492h2)";
-/// Hard limit for one lookup.
+
 const TOTAL_MS: u64 = 4500;
-/// Once a line-timed result is in, wait only this long for a word-timed one.
+
 const GRACE_AFTER_LINE_MS: u64 = 1100;
 
 fn client() -> reqwest::blocking::Client {
@@ -25,9 +25,9 @@ fn client() -> reqwest::blocking::Client {
 
 enum Answer {
     Found(Value),
-    /// The server answered and the song is not there.
+
     Missing,
-    /// Timeout, connection error or bad payload.
+
     Failed,
 }
 
@@ -191,10 +191,7 @@ struct Job {
     answered: bool,
 }
 
-/// Looks up lyrics for a track. Returns the best available timing: word sync
-/// first, then line sync. All providers run at once; the first word-timed
-/// answer wins, and a line-timed answer is returned soon after it arrives.
-/// Successful results and confirmed misses are cached on disk.
+
 pub fn fetch(
     cache_dir: &Path,
     title: &str,
@@ -276,7 +273,7 @@ pub fn fetch(
         }
         if let Some(l) = job.lyrics.filter(|l| !l.is_empty()) {
             if l.word_synced {
-                // Nothing beats word timing: stop waiting for slower providers.
+
                 best = Some(l);
                 break;
             }
@@ -289,8 +286,7 @@ pub fn fetch(
         }
     }
 
-    // Only remember a miss when the providers actually answered. A full
-    // network outage must not turn into a permanent "no lyrics" result.
+
     let cacheable = best.is_some() || answered_count >= 2;
     if cacheable {
         if let Some(parent) = path.parent() {

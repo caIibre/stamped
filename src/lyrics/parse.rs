@@ -2,11 +2,7 @@ use serde_json::Value;
 
 use super::model::{LyricLine, LyricWord, Lyrics};
 
-/// Fits display words (from `line_text`) onto syllable timings.
-///
-/// Syllables may split inside a word ("e" + "nough") or carry trailing
-/// spaces ("been "). Walking the non-space characters of the syllables
-/// against the words gives each display word its own start and end.
+
 pub fn align_words(line_text: &str, syllables: &[(String, u64, u64)], start: u64, end: u64) -> Vec<LyricWord> {
     let words: Vec<&str> = line_text.split_whitespace().collect();
     if words.is_empty() {
@@ -14,7 +10,7 @@ pub fn align_words(line_text: &str, syllables: &[(String, u64, u64)], start: u64
     }
     let end = end.max(start + 1);
 
-    // One (start, end) slot per non-space character in the syllable stream.
+
     let mut stream: Vec<(u64, u64)> = Vec::new();
     for (text, s, e) in syllables {
         let chars: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
@@ -44,7 +40,7 @@ pub fn align_words(line_text: &str, syllables: &[(String, u64, u64)], start: u64
         return out;
     }
 
-    // Fallback: spread the words by length across the line.
+
     let weights: Vec<u64> = words.iter().map(|w| w.chars().count() as u64 + 2).collect();
     let total: u64 = weights.iter().sum::<u64>().max(1);
     let mut t = start;
@@ -87,7 +83,7 @@ fn finish(lines: &mut Vec<LyricLine>, word_synced: bool) -> Option<Lyrics> {
                 line.end_ms = next;
             }
         }
-        // Keep words inside the line and monotonic.
+
         let mut prev_end = line.start_ms;
         for w in line.words.iter_mut() {
             w.start_ms = w.start_ms.max(line.start_ms);
@@ -103,7 +99,7 @@ fn finish(lines: &mut Vec<LyricLine>, word_synced: bool) -> Option<Lyrics> {
     Some(Lyrics { word_synced: word_synced && has_words, lines: std::mem::take(lines) })
 }
 
-/// LyricsPlus v2 response: `{ type: "Word" | "Line", lyrics: [{ time, duration, syllabus: [{ time, duration, text }] }] }`
+
 pub fn parse_lyricsplus(v: &Value) -> Option<Lyrics> {
     let kind = value_str(v, "type").unwrap_or("Line");
     let arr = v.get("lyrics")?.as_array()?;
@@ -144,7 +140,7 @@ pub fn parse_lyricsplus(v: &Value) -> Option<Lyrics> {
     finish(&mut lines, kind.eq_ignore_ascii_case("word"))
 }
 
-/// LiriQo response: `primary.timed: [{ text, start, end, words: [{ text, start, end }] }]`
+
 pub fn parse_liriqo(v: &Value) -> Option<Lyrics> {
     let primary = v.get("primary")?;
     let timed = primary.get("timed")?.as_array()?;
@@ -176,8 +172,7 @@ pub fn parse_liriqo(v: &Value) -> Option<Lyrics> {
     finish(&mut lines, is_word)
 }
 
-/// Plain LRC: `[mm:ss.xx] text`, with optional `[offset:ms]` and enhanced
-/// word tags `<mm:ss.xx>` that give each word its own start time.
+
 pub fn parse_lrc(body: &str) -> Option<Lyrics> {
     let mut offset_ms: i64 = 0;
     for row in body.lines() {
@@ -246,7 +241,7 @@ pub fn parse_lrc(body: &str) -> Option<Lyrics> {
     finish(&mut lines, any_words)
 }
 
-/// Splits enhanced LRC text into plain text and words with their optional start.
+
 fn split_enhanced(text: &str) -> (String, Vec<(String, Option<u64>)>) {
     fn flush(
         buf: &mut String,
@@ -287,14 +282,14 @@ fn split_enhanced(text: &str) -> (String, Vec<(String, Option<u64>)>) {
         i += ch.len_utf8();
     }
     flush(&mut buf, current, &mut plain, &mut words);
-    // A plain line has no word tags: keep the text as one timed line.
+
     if !tagged {
         return (text.split_whitespace().collect::<Vec<_>>().join(" "), Vec::new());
     }
     (plain, words)
 }
 
-/// Gives each word an even slice between its start and the next known start.
+
 fn timed_words(ew: &[(String, Option<u64>)], start: u64, end: u64) -> Vec<LyricWord> {
     let n = ew.len();
     let mut out = Vec::with_capacity(n);

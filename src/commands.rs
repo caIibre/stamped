@@ -3,11 +3,14 @@ use std::sync::atomic::Ordering;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-use crate::player::PlayerState;
+use crate::player::{Installed, PlayerState};
 use crate::settings::{Settings, SettingsPatch};
 use crate::state::{self, AppState, Artwork, DisplayInfo};
 
 pub const DISCORD_URL: &str = "https://discord.gg/dyhF7492h2";
+pub const SPOTIFY_INSTALL_URL: &str = "https://www.spotify.com/download/";
+pub const APPLE_MUSIC_INSTALL_URL: &str = "https://apps.microsoft.com/detail/9pfhdd62mxs1";
+pub const LINER_INSTALL_URL: &str = "https://github.com/tryliner/desktop/releases/latest";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,8 +19,19 @@ pub struct BootState {
     pub platform: &'static str,
     pub displays: Vec<DisplayInfo>,
     pub player: PlayerState,
+    pub installed: Installed,
     pub version: String,
     pub discord_url: &'static str,
+}
+
+fn merged_installed(app: &AppHandle) -> Installed {
+    let mut inst = crate::player::installed();
+    if let Ok(p) = app.state::<AppState>().player.lock() {
+        inst.spotify |= p.spotify_open;
+        inst.apple |= p.apple_open;
+        inst.liner |= p.liner_open;
+    }
+    inst
 }
 
 #[tauri::command]
@@ -30,9 +44,47 @@ pub fn get_boot_state(app: AppHandle) -> BootState {
         platform: state.platform,
         displays: state::displays(&app),
         player,
+        installed: merged_installed(&app),
         version: state.version.clone(),
         discord_url: DISCORD_URL,
     }
+}
+
+
+#[tauri::command]
+pub fn provider_installed(app: AppHandle) -> Installed {
+    merged_installed(&app)
+}
+
+
+#[tauri::command]
+pub fn perf_stats() -> crate::perf::PerfStats {
+    crate::perf::stats()
+}
+
+#[tauri::command]
+pub fn open_provider_install(provider: String) -> bool {
+    let mac = cfg!(target_os = "macos");
+    let url = match provider.as_str() {
+        "spotify" => {
+            if mac {
+                "https://www.spotify.com/download/mac/"
+            } else {
+                SPOTIFY_INSTALL_URL
+            }
+        }
+        "apple" => {
+            if mac {
+                "https://music.apple.com/"
+            } else {
+                APPLE_MUSIC_INSTALL_URL
+            }
+        }
+        "liner" => LINER_INSTALL_URL,
+        _ => return false,
+    };
+    crate::util::open_url(url);
+    true
 }
 
 #[tauri::command]
@@ -40,7 +92,7 @@ pub async fn update_settings(app: AppHandle, patch: SettingsPatch) -> Settings {
     state::apply_patch(&app, patch)
 }
 
-/// Steps the lyric shift by 0.1 s per nudge.
+
 #[tauri::command]
 pub fn nudge_shift(app: AppHandle, delta: i32) -> PlayerState {
     let state = app.state::<AppState>();
@@ -74,14 +126,13 @@ pub fn list_displays(app: AppHandle) -> Vec<DisplayInfo> {
     state::displays(&app)
 }
 
-/// The cover art of the current song, if one has been loaded yet.
+
 #[tauri::command]
 pub fn get_artwork(app: AppHandle) -> Option<Artwork> {
     app.state::<AppState>().art.lock().ok().and_then(|g| g.clone())
 }
 
-/// Receives a rendered wallpaper frame (blurred cover, centred art, lyrics) for
-/// the lock screen and the static desktop fallback.
+
 #[tauri::command]
 pub async fn push_snapshot(app: AppHandle, png: String) -> bool {
     tauri::async_runtime::spawn_blocking(move || crate::wallpaper::apply_snapshot(&app, &png))
@@ -101,7 +152,7 @@ pub struct OverlayGeometry {
     pub y: i32,
 }
 
-/// The window's origin in physical screen pixels.
+
 #[tauri::command]
 pub fn get_overlay_geometry(window: WebviewWindow) -> OverlayGeometry {
     match window.inner_position() {

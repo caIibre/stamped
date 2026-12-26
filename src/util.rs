@@ -1,4 +1,4 @@
-/// Small helpers shared by the player, wallpaper and command layers.
+
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -53,7 +53,7 @@ pub fn b64_decode(input: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Strips a `data:...;base64,` prefix and decodes the payload.
+
 pub fn decode_data_url(url: &str) -> Option<Vec<u8>> {
     let body = match url.find(",") {
         Some(i) if url.starts_with("data:") => &url[i + 1..],
@@ -80,7 +80,7 @@ pub fn mime_of(bytes: &[u8]) -> &'static str {
     }
 }
 
-/// True when the artwork moves on its own: GIF, APNG or animated WebP.
+
 pub fn is_animated(bytes: &[u8]) -> bool {
     if bytes.len() > 12 && &bytes[4..8] == b"ftyp" {
         return true;
@@ -89,7 +89,7 @@ pub fn is_animated(bytes: &[u8]) -> bool {
         return true;
     }
     if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
-        // APNG carries an acTL chunk before the image data.
+
         let end = bytes.len().min(4096);
         return bytes[..end].windows(4).any(|w| w == b"acTL");
     }

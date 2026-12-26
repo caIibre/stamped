@@ -1,379 +1,1881 @@
 {
-  "title": "Blue Hour",
-  "artist": "Stamped",
-  "album": "Night Edition",
+  "title": "The One That Got Away",
+  "artist": "Katy Perry",
+  "album": "Teenage Dream",
   "wordSynced": true,
   "lines": [
     {
-      "text": "Blue hour settles on the bay",
-      "startMs": 1300,
-      "endMs": 5832,
+      "text": "Summer after high school, when we first met",
+      "startMs": 3499,
+      "endMs": 7017,
       "words": [
         {
-          "text": "Blue",
-          "startMs": 1300,
-          "endMs": 2059
+          "text": "Summer",
+          "startMs": 3499,
+          "endMs": 4120
         },
         {
-          "text": "hour",
-          "startMs": 2077,
-          "endMs": 2836
+          "text": "after",
+          "startMs": 4120,
+          "endMs": 4621
         },
         {
-          "text": "settles",
-          "startMs": 2854,
-          "endMs": 3949
+          "text": "high",
+          "startMs": 4621,
+          "endMs": 4837
         },
         {
-          "text": "on",
-          "startMs": 3967,
-          "endMs": 4502
+          "text": "school,",
+          "startMs": 4837,
+          "endMs": 5371
         },
         {
-          "text": "the",
-          "startMs": 4520,
-          "endMs": 5167
+          "text": "when",
+          "startMs": 5371,
+          "endMs": 5571
         },
         {
-          "text": "bay",
-          "startMs": 5185,
-          "endMs": 5832
+          "text": "we",
+          "startMs": 5571,
+          "endMs": 5853
+        },
+        {
+          "text": "first",
+          "startMs": 5853,
+          "endMs": 6237
+        },
+        {
+          "text": "met",
+          "startMs": 6237,
+          "endMs": 7017
         }
       ]
     },
     {
-      "text": "Lights come up along the shore",
-      "startMs": 6152,
-      "endMs": 10908,
+      "text": "We'd make out in your Mustang to Radiohead",
+      "startMs": 7017,
+      "endMs": 10488,
       "words": [
         {
-          "text": "Lights",
-          "startMs": 6152,
-          "endMs": 7135
+          "text": "We'd",
+          "startMs": 7017,
+          "endMs": 7331
         },
         {
-          "text": "come",
-          "startMs": 7153,
-          "endMs": 7912
+          "text": "make",
+          "startMs": 7331,
+          "endMs": 7563
         },
         {
-          "text": "up",
-          "startMs": 7930,
-          "endMs": 8465
-        },
-        {
-          "text": "along",
-          "startMs": 8483,
-          "endMs": 9354
-        },
-        {
-          "text": "the",
-          "startMs": 9372,
-          "endMs": 10019
-        },
-        {
-          "text": "shore",
-          "startMs": 10037,
-          "endMs": 10908
-        }
-      ]
-    },
-    {
-      "text": "Hold your breath and count the waves",
-      "startMs": 11228,
-      "endMs": 16873,
-      "words": [
-        {
-          "text": "Hold",
-          "startMs": 11228,
-          "endMs": 11987
-        },
-        {
-          "text": "your",
-          "startMs": 12005,
-          "endMs": 12764
-        },
-        {
-          "text": "breath",
-          "startMs": 12782,
-          "endMs": 13765
-        },
-        {
-          "text": "and",
-          "startMs": 13783,
-          "endMs": 14430
-        },
-        {
-          "text": "count",
-          "startMs": 14448,
-          "endMs": 15319
-        },
-        {
-          "text": "the",
-          "startMs": 15337,
-          "endMs": 15984
-        },
-        {
-          "text": "waves",
-          "startMs": 16002,
-          "endMs": 16873
-        }
-      ]
-    },
-    {
-      "text": "Let the evening take its time",
-      "startMs": 17193,
-      "endMs": 21837,
-      "words": [
-        {
-          "text": "Let",
-          "startMs": 17193,
-          "endMs": 17840
-        },
-        {
-          "text": "the",
-          "startMs": 17858,
-          "endMs": 18505
-        },
-        {
-          "text": "evening",
-          "startMs": 18523,
-          "endMs": 19618
-        },
-        {
-          "text": "take",
-          "startMs": 19636,
-          "endMs": 20395
-        },
-        {
-          "text": "its",
-          "startMs": 20413,
-          "endMs": 21060
-        },
-        {
-          "text": "time",
-          "startMs": 21078,
-          "endMs": 21837
-        }
-      ]
-    },
-    {
-      "text": "Keep the moon in your pocket",
-      "startMs": 22157,
-      "endMs": 26689,
-      "words": [
-        {
-          "text": "Keep",
-          "startMs": 22157,
-          "endMs": 22916
-        },
-        {
-          "text": "the",
-          "startMs": 22934,
-          "endMs": 23581
-        },
-        {
-          "text": "moon",
-          "startMs": 23599,
-          "endMs": 24358
+          "text": "out",
+          "startMs": 7563,
+          "endMs": 7798
         },
         {
           "text": "in",
-          "startMs": 24376,
-          "endMs": 24911
+          "startMs": 7798,
+          "endMs": 7998
         },
         {
           "text": "your",
-          "startMs": 24929,
-          "endMs": 25688
+          "startMs": 7998,
+          "endMs": 8265
         },
         {
-          "text": "pocket",
-          "startMs": 25706,
-          "endMs": 26689
-        }
-      ]
-    },
-    {
-      "text": "Let the tide carry the rest",
-      "startMs": 27009,
-      "endMs": 31429,
-      "words": [
-        {
-          "text": "Let",
-          "startMs": 27009,
-          "endMs": 27656
-        },
-        {
-          "text": "the",
-          "startMs": 27674,
-          "endMs": 28321
-        },
-        {
-          "text": "tide",
-          "startMs": 28339,
-          "endMs": 29098
-        },
-        {
-          "text": "carry",
-          "startMs": 29116,
-          "endMs": 29987
-        },
-        {
-          "text": "the",
-          "startMs": 30005,
-          "endMs": 30652
-        },
-        {
-          "text": "rest",
-          "startMs": 30670,
-          "endMs": 31429
-        }
-      ]
-    },
-    {
-      "text": "We are ink on navy paper",
-      "startMs": 31749,
-      "endMs": 35833,
-      "words": [
-        {
-          "text": "We",
-          "startMs": 31749,
-          "endMs": 32284
-        },
-        {
-          "text": "are",
-          "startMs": 32302,
-          "endMs": 32949
-        },
-        {
-          "text": "ink",
-          "startMs": 32967,
-          "endMs": 33614
-        },
-        {
-          "text": "on",
-          "startMs": 33632,
-          "endMs": 34167
-        },
-        {
-          "text": "navy",
-          "startMs": 34185,
-          "endMs": 34944
-        },
-        {
-          "text": "paper",
-          "startMs": 34962,
-          "endMs": 35833
-        }
-      ]
-    },
-    {
-      "text": "Written softly in the dark",
-      "startMs": 36153,
-      "endMs": 40244,
-      "words": [
-        {
-          "text": "Written",
-          "startMs": 36153,
-          "endMs": 37248
-        },
-        {
-          "text": "softly",
-          "startMs": 37266,
-          "endMs": 38249
-        },
-        {
-          "text": "in",
-          "startMs": 38267,
-          "endMs": 38802
-        },
-        {
-          "text": "the",
-          "startMs": 38820,
-          "endMs": 39467
-        },
-        {
-          "text": "dark",
-          "startMs": 39485,
-          "endMs": 40244
-        }
-      ]
-    },
-    {
-      "text": "Sing it back to me slowly",
-      "startMs": 40564,
-      "endMs": 44760,
-      "words": [
-        {
-          "text": "Sing",
-          "startMs": 40564,
-          "endMs": 41323
-        },
-        {
-          "text": "it",
-          "startMs": 41341,
-          "endMs": 41876
-        },
-        {
-          "text": "back",
-          "startMs": 41894,
-          "endMs": 42653
+          "text": "Mustang",
+          "startMs": 8265,
+          "endMs": 8849
         },
         {
           "text": "to",
-          "startMs": 42671,
-          "endMs": 43206
+          "startMs": 8849,
+          "endMs": 9049
         },
         {
-          "text": "me",
-          "startMs": 43224,
-          "endMs": 43759
-        },
-        {
-          "text": "slowly",
-          "startMs": 43777,
-          "endMs": 44760
+          "text": "Radiohead",
+          "startMs": 9049,
+          "endMs": 10488
         }
       ]
     },
     {
-      "text": "Till the morning turns the page",
-      "startMs": 45080,
-      "endMs": 49948,
+      "text": "And on my eighteenth birthday, we got matching tattoos",
+      "startMs": 10752,
+      "endMs": 15555,
       "words": [
         {
-          "text": "Till",
-          "startMs": 45080,
-          "endMs": 45839
+          "text": "And",
+          "startMs": 10752,
+          "endMs": 10888
+        },
+        {
+          "text": "on",
+          "startMs": 10888,
+          "endMs": 11104
+        },
+        {
+          "text": "my",
+          "startMs": 11104,
+          "endMs": 11320
+        },
+        {
+          "text": "eighteenth",
+          "startMs": 11320,
+          "endMs": 11805
+        },
+        {
+          "text": "birthday,",
+          "startMs": 11805,
+          "endMs": 12488
+        },
+        {
+          "text": "we",
+          "startMs": 12488,
+          "endMs": 12720
+        },
+        {
+          "text": "got",
+          "startMs": 12720,
+          "endMs": 13120
+        },
+        {
+          "text": "matching",
+          "startMs": 13120,
+          "endMs": 13939
+        },
+        {
+          "text": "tattoos",
+          "startMs": 13939,
+          "endMs": 15555
+        }
+      ]
+    },
+    {
+      "text": "Used to steal your parents' liquor and climb to the roof",
+      "startMs": 17621,
+      "endMs": 21371,
+      "words": [
+        {
+          "text": "Used",
+          "startMs": 17621,
+          "endMs": 17842
+        },
+        {
+          "text": "to",
+          "startMs": 17842,
+          "endMs": 18042
+        },
+        {
+          "text": "steal",
+          "startMs": 18042,
+          "endMs": 18309
+        },
+        {
+          "text": "your",
+          "startMs": 18309,
+          "endMs": 18527
+        },
+        {
+          "text": "parents'",
+          "startMs": 18527,
+          "endMs": 18978
+        },
+        {
+          "text": "liquor",
+          "startMs": 18978,
+          "endMs": 19626
+        },
+        {
+          "text": "and",
+          "startMs": 19626,
+          "endMs": 19861
+        },
+        {
+          "text": "climb",
+          "startMs": 19861,
+          "endMs": 20159
+        },
+        {
+          "text": "to",
+          "startMs": 20159,
+          "endMs": 20359
         },
         {
           "text": "the",
-          "startMs": 45857,
-          "endMs": 46504
+          "startMs": 20359,
+          "endMs": 20626
         },
         {
-          "text": "morning",
-          "startMs": 46522,
-          "endMs": 47617
+          "text": "roof",
+          "startMs": 20626,
+          "endMs": 21371
+        }
+      ]
+    },
+    {
+      "text": "Talk about our future like we had a clue",
+      "startMs": 21619,
+      "endMs": 24872,
+      "words": [
+        {
+          "text": "Talk",
+          "startMs": 21619,
+          "endMs": 21870
         },
         {
-          "text": "turns",
-          "startMs": 47635,
-          "endMs": 48506
+          "text": "about",
+          "startMs": 21870,
+          "endMs": 22302
+        },
+        {
+          "text": "our",
+          "startMs": 22302,
+          "endMs": 22520
+        },
+        {
+          "text": "future",
+          "startMs": 22520,
+          "endMs": 23254
+        },
+        {
+          "text": "like",
+          "startMs": 23254,
+          "endMs": 23486
+        },
+        {
+          "text": "we",
+          "startMs": 23486,
+          "endMs": 23752
+        },
+        {
+          "text": "had",
+          "startMs": 23752,
+          "endMs": 23952
+        },
+        {
+          "text": "a",
+          "startMs": 23952,
+          "endMs": 24152
+        },
+        {
+          "text": "clue",
+          "startMs": 24152,
+          "endMs": 24872
+        }
+      ]
+    },
+    {
+      "text": "Never planned that one day I'd be losing you",
+      "startMs": 25187,
+      "endMs": 29672,
+      "words": [
+        {
+          "text": "Never",
+          "startMs": 25187,
+          "endMs": 25531
+        },
+        {
+          "text": "planned",
+          "startMs": 25531,
+          "endMs": 25912
+        },
+        {
+          "text": "that",
+          "startMs": 25912,
+          "endMs": 26131
+        },
+        {
+          "text": "one",
+          "startMs": 26131,
+          "endMs": 26347
+        },
+        {
+          "text": "day",
+          "startMs": 26347,
+          "endMs": 26963
+        },
+        {
+          "text": "I'd",
+          "startMs": 26963,
+          "endMs": 27397
+        },
+        {
+          "text": "be",
+          "startMs": 27397,
+          "endMs": 27845
+        },
+        {
+          "text": "losing",
+          "startMs": 27845,
+          "endMs": 28696
+        },
+        {
+          "text": "you",
+          "startMs": 28696,
+          "endMs": 29672
+        }
+      ]
+    },
+    {
+      "text": "In another life, I would be your girl",
+      "startMs": 30594,
+      "endMs": 37192,
+      "words": [
+        {
+          "text": "In",
+          "startMs": 30594,
+          "endMs": 30856
+        },
+        {
+          "text": "another",
+          "startMs": 30856,
+          "endMs": 32104
+        },
+        {
+          "text": "life,",
+          "startMs": 32104,
+          "endMs": 33898
+        },
+        {
+          "text": "I",
+          "startMs": 34154,
+          "endMs": 34421
+        },
+        {
+          "text": "would",
+          "startMs": 34421,
+          "endMs": 34821
+        },
+        {
+          "text": "be",
+          "startMs": 34821,
+          "endMs": 35272
+        },
+        {
+          "text": "your",
+          "startMs": 35272,
+          "endMs": 35754
+        },
+        {
+          "text": "girl",
+          "startMs": 35754,
+          "endMs": 37192
+        }
+      ]
+    },
+    {
+      "text": "We'd keep all our promises, be us against the world",
+      "startMs": 37626,
+      "endMs": 44442,
+      "words": [
+        {
+          "text": "We'd",
+          "startMs": 37626,
+          "endMs": 38055
+        },
+        {
+          "text": "keep",
+          "startMs": 38055,
+          "endMs": 38522
+        },
+        {
+          "text": "all",
+          "startMs": 38522,
+          "endMs": 38906
+        },
+        {
+          "text": "our",
+          "startMs": 38906,
+          "endMs": 39338
+        },
+        {
+          "text": "promises,",
+          "startMs": 39338,
+          "endMs": 40871
+        },
+        {
+          "text": "be",
+          "startMs": 40871,
+          "endMs": 41188
+        },
+        {
+          "text": "us",
+          "startMs": 41188,
+          "endMs": 41839
+        },
+        {
+          "text": "against",
+          "startMs": 41839,
+          "endMs": 42655
         },
         {
           "text": "the",
-          "startMs": 48524,
-          "endMs": 49171
+          "startMs": 42655,
+          "endMs": 42972
         },
         {
-          "text": "page",
-          "startMs": 49189,
-          "endMs": 49948
+          "text": "world",
+          "startMs": 42972,
+          "endMs": 44442
+        }
+      ]
+    },
+    {
+      "text": "In another life, I would make you stay",
+      "startMs": 44810,
+      "endMs": 51426,
+      "words": [
+        {
+          "text": "In",
+          "startMs": 44810,
+          "endMs": 45239
+        },
+        {
+          "text": "another",
+          "startMs": 45239,
+          "endMs": 46524
+        },
+        {
+          "text": "life,",
+          "startMs": 46524,
+          "endMs": 48172
+        },
+        {
+          "text": "I",
+          "startMs": 48506,
+          "endMs": 48756
+        },
+        {
+          "text": "would",
+          "startMs": 48756,
+          "endMs": 49140
+        },
+        {
+          "text": "make",
+          "startMs": 49140,
+          "endMs": 49591
+        },
+        {
+          "text": "you",
+          "startMs": 49591,
+          "endMs": 50039
+        },
+        {
+          "text": "stay",
+          "startMs": 50039,
+          "endMs": 51426
+        }
+      ]
+    },
+    {
+      "text": "So I don't have to say you were the one that got away",
+      "startMs": 51825,
+      "endMs": 58610,
+      "words": [
+        {
+          "text": "So",
+          "startMs": 51825,
+          "endMs": 52102
+        },
+        {
+          "text": "I",
+          "startMs": 52102,
+          "endMs": 52385
+        },
+        {
+          "text": "don't",
+          "startMs": 52385,
+          "endMs": 52750
+        },
+        {
+          "text": "have",
+          "startMs": 52750,
+          "endMs": 53185
+        },
+        {
+          "text": "to",
+          "startMs": 53185,
+          "endMs": 53569
+        },
+        {
+          "text": "say",
+          "startMs": 53569,
+          "endMs": 54334
+        },
+        {
+          "text": "you",
+          "startMs": 54334,
+          "endMs": 54601
+        },
+        {
+          "text": "were",
+          "startMs": 54601,
+          "endMs": 55230
+        },
+        {
+          "text": "the",
+          "startMs": 55230,
+          "endMs": 55518
+        },
+        {
+          "text": "one",
+          "startMs": 55518,
+          "endMs": 56084
+        },
+        {
+          "text": "that",
+          "startMs": 56084,
+          "endMs": 56334
+        },
+        {
+          "text": "got",
+          "startMs": 56334,
+          "endMs": 56950
+        },
+        {
+          "text": "away",
+          "startMs": 56950,
+          "endMs": 58610
+        }
+      ]
+    },
+    {
+      "text": "The one that got away",
+      "startMs": 58968,
+      "endMs": 61619,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 58968,
+          "endMs": 59269
+        },
+        {
+          "text": "one",
+          "startMs": 59269,
+          "endMs": 59603
+        },
+        {
+          "text": "that",
+          "startMs": 59603,
+          "endMs": 60069
+        },
+        {
+          "text": "got",
+          "startMs": 60069,
+          "endMs": 60352
+        },
+        {
+          "text": "away",
+          "startMs": 60352,
+          "endMs": 61619
+        }
+      ]
+    },
+    {
+      "text": "I was June and you were my Johnny Cash",
+      "startMs": 62837,
+      "endMs": 66032,
+      "words": [
+        {
+          "text": "I",
+          "startMs": 62837,
+          "endMs": 63127
+        },
+        {
+          "text": "was",
+          "startMs": 63127,
+          "endMs": 63346
+        },
+        {
+          "text": "June",
+          "startMs": 63346,
+          "endMs": 63629
+        },
+        {
+          "text": "and",
+          "startMs": 63629,
+          "endMs": 63829
+        },
+        {
+          "text": "you",
+          "startMs": 63829,
+          "endMs": 64045
+        },
+        {
+          "text": "were",
+          "startMs": 64045,
+          "endMs": 64312
+        },
+        {
+          "text": "my",
+          "startMs": 64479,
+          "endMs": 64695
+        },
+        {
+          "text": "Johnny",
+          "startMs": 64695,
+          "endMs": 65295
+        },
+        {
+          "text": "Cash",
+          "startMs": 65295,
+          "endMs": 66032
+        }
+      ]
+    },
+    {
+      "text": "Never one without the other, we made a pact",
+      "startMs": 66032,
+      "endMs": 69699,
+      "words": [
+        {
+          "text": "Never",
+          "startMs": 66032,
+          "endMs": 66416
+        },
+        {
+          "text": "one",
+          "startMs": 66416,
+          "endMs": 66715
+        },
+        {
+          "text": "without",
+          "startMs": 66715,
+          "endMs": 67115
+        },
+        {
+          "text": "the",
+          "startMs": 67115,
+          "endMs": 67366
+        },
+        {
+          "text": "other,",
+          "startMs": 67366,
+          "endMs": 67840
+        },
+        {
+          "text": "we",
+          "startMs": 67966,
+          "endMs": 68200
+        },
+        {
+          "text": "made",
+          "startMs": 68200,
+          "endMs": 68499
+        },
+        {
+          "text": "a",
+          "startMs": 68499,
+          "endMs": 68899
+        },
+        {
+          "text": "pact",
+          "startMs": 68899,
+          "endMs": 69699
+        }
+      ]
+    },
+    {
+      "text": "Sometimes when I miss you, I put those records on, whoa",
+      "startMs": 69950,
+      "endMs": 76216,
+      "words": [
+        {
+          "text": "Sometimes",
+          "startMs": 69950,
+          "endMs": 70456
+        },
+        {
+          "text": "when",
+          "startMs": 70456,
+          "endMs": 70704
+        },
+        {
+          "text": "I",
+          "startMs": 70704,
+          "endMs": 70939
+        },
+        {
+          "text": "miss",
+          "startMs": 70939,
+          "endMs": 71155
+        },
+        {
+          "text": "you,",
+          "startMs": 71155,
+          "endMs": 71590
+        },
+        {
+          "text": "I",
+          "startMs": 71590,
+          "endMs": 71838
+        },
+        {
+          "text": "put",
+          "startMs": 71838,
+          "endMs": 72256
+        },
+        {
+          "text": "those",
+          "startMs": 72256,
+          "endMs": 72688
+        },
+        {
+          "text": "records",
+          "startMs": 72688,
+          "endMs": 73456
+        },
+        {
+          "text": "on,",
+          "startMs": 73456,
+          "endMs": 74555
+        },
+        {
+          "text": "whoa",
+          "startMs": 74704,
+          "endMs": 76216
+        }
+      ]
+    },
+    {
+      "text": "Someone said you had your tattoo removed",
+      "startMs": 77051,
+      "endMs": 80451,
+      "words": [
+        {
+          "text": "Someone",
+          "startMs": 77051,
+          "endMs": 77571
+        },
+        {
+          "text": "said",
+          "startMs": 77571,
+          "endMs": 77872
+        },
+        {
+          "text": "you",
+          "startMs": 77872,
+          "endMs": 78104
+        },
+        {
+          "text": "had",
+          "startMs": 78104,
+          "endMs": 78355
+        },
+        {
+          "text": "your",
+          "startMs": 78355,
+          "endMs": 78630
+        },
+        {
+          "text": "tattoo",
+          "startMs": 78920,
+          "endMs": 79422
+        },
+        {
+          "text": "removed",
+          "startMs": 79422,
+          "endMs": 80451
+        }
+      ]
+    },
+    {
+      "text": "Saw you downtown, singing the blues",
+      "startMs": 80699,
+      "endMs": 84166,
+      "words": [
+        {
+          "text": "Saw",
+          "startMs": 80699,
+          "endMs": 81000
+        },
+        {
+          "text": "you",
+          "startMs": 81000,
+          "endMs": 81248
+        },
+        {
+          "text": "downtown,",
+          "startMs": 81248,
+          "endMs": 82515
+        },
+        {
+          "text": "singing",
+          "startMs": 82515,
+          "endMs": 82966
+        },
+        {
+          "text": "the",
+          "startMs": 82966,
+          "endMs": 83232
+        },
+        {
+          "text": "blues",
+          "startMs": 83232,
+          "endMs": 84166
+        }
+      ]
+    },
+    {
+      "text": "It's time to face the music, I'm no longer your muse",
+      "startMs": 84184,
+      "endMs": 88915,
+      "words": [
+        {
+          "text": "It's",
+          "startMs": 84184,
+          "endMs": 84381
+        },
+        {
+          "text": "time",
+          "startMs": 84381,
+          "endMs": 84613
+        },
+        {
+          "text": "to",
+          "startMs": 84613,
+          "endMs": 84829
+        },
+        {
+          "text": "face",
+          "startMs": 84829,
+          "endMs": 85048
+        },
+        {
+          "text": "the",
+          "startMs": 85048,
+          "endMs": 85280
+        },
+        {
+          "text": "music,",
+          "startMs": 85280,
+          "endMs": 85821
+        },
+        {
+          "text": "I'm",
+          "startMs": 85997,
+          "endMs": 86181
+        },
+        {
+          "text": "no",
+          "startMs": 86181,
+          "endMs": 86563
+        },
+        {
+          "text": "longer",
+          "startMs": 86563,
+          "endMs": 87448
+        },
+        {
+          "text": "your",
+          "startMs": 87448,
+          "endMs": 87763
+        },
+        {
+          "text": "muse",
+          "startMs": 87763,
+          "endMs": 88915
+        }
+      ]
+    },
+    {
+      "text": "But in another life, I would be your girl",
+      "startMs": 89438,
+      "endMs": 96155,
+      "words": [
+        {
+          "text": "But",
+          "startMs": 89438,
+          "endMs": 89710
+        },
+        {
+          "text": "in",
+          "startMs": 89710,
+          "endMs": 90011
+        },
+        {
+          "text": "another",
+          "startMs": 90011,
+          "endMs": 91310
+        },
+        {
+          "text": "life,",
+          "startMs": 91310,
+          "endMs": 92990
+        },
+        {
+          "text": "I",
+          "startMs": 93278,
+          "endMs": 93544
+        },
+        {
+          "text": "would",
+          "startMs": 93544,
+          "endMs": 93944
+        },
+        {
+          "text": "be",
+          "startMs": 93944,
+          "endMs": 94443
+        },
+        {
+          "text": "your",
+          "startMs": 94443,
+          "endMs": 94910
+        },
+        {
+          "text": "girl",
+          "startMs": 94910,
+          "endMs": 96155
+        }
+      ]
+    },
+    {
+      "text": "We'd keep all our promises, be us against the world",
+      "startMs": 96657,
+      "endMs": 103555,
+      "words": [
+        {
+          "text": "We'd",
+          "startMs": 96657,
+          "endMs": 97054
+        },
+        {
+          "text": "keep",
+          "startMs": 97054,
+          "endMs": 97521
+        },
+        {
+          "text": "all",
+          "startMs": 97521,
+          "endMs": 97953
+        },
+        {
+          "text": "our",
+          "startMs": 97953,
+          "endMs": 98371
+        },
+        {
+          "text": "promises,",
+          "startMs": 98371,
+          "endMs": 99886
+        },
+        {
+          "text": "be",
+          "startMs": 99886,
+          "endMs": 100337
+        },
+        {
+          "text": "us",
+          "startMs": 100337,
+          "endMs": 100969
+        },
+        {
+          "text": "against",
+          "startMs": 100969,
+          "endMs": 101854
+        },
+        {
+          "text": "the",
+          "startMs": 101854,
+          "endMs": 102137
+        },
+        {
+          "text": "world",
+          "startMs": 102137,
+          "endMs": 103555
+        }
+      ]
+    },
+    {
+      "text": "In another life, I would make you stay",
+      "startMs": 103939,
+      "endMs": 110457,
+      "words": [
+        {
+          "text": "In",
+          "startMs": 103939,
+          "endMs": 104339
+        },
+        {
+          "text": "another",
+          "startMs": 104339,
+          "endMs": 105590
+        },
+        {
+          "text": "life,",
+          "startMs": 105590,
+          "endMs": 107291
+        },
+        {
+          "text": "I",
+          "startMs": 107624,
+          "endMs": 107840
+        },
+        {
+          "text": "would",
+          "startMs": 107840,
+          "endMs": 108240
+        },
+        {
+          "text": "make",
+          "startMs": 108240,
+          "endMs": 108723
+        },
+        {
+          "text": "you",
+          "startMs": 108723,
+          "endMs": 109158
+        },
+        {
+          "text": "stay",
+          "startMs": 109158,
+          "endMs": 110457
+        }
+      ]
+    },
+    {
+      "text": "So I don't have to say you were the one that got away",
+      "startMs": 110873,
+      "endMs": 117657,
+      "words": [
+        {
+          "text": "So",
+          "startMs": 110873,
+          "endMs": 111185
+        },
+        {
+          "text": "I",
+          "startMs": 111185,
+          "endMs": 111467
+        },
+        {
+          "text": "don't",
+          "startMs": 111467,
+          "endMs": 111883
+        },
+        {
+          "text": "have",
+          "startMs": 111883,
+          "endMs": 112318
+        },
+        {
+          "text": "to",
+          "startMs": 112318,
+          "endMs": 112785
+        },
+        {
+          "text": "say",
+          "startMs": 112785,
+          "endMs": 113467
+        },
+        {
+          "text": "you",
+          "startMs": 113467,
+          "endMs": 113715
+        },
+        {
+          "text": "were",
+          "startMs": 113715,
+          "endMs": 114334
+        },
+        {
+          "text": "the",
+          "startMs": 114334,
+          "endMs": 114585
+        },
+        {
+          "text": "one",
+          "startMs": 114585,
+          "endMs": 115217
+        },
+        {
+          "text": "that",
+          "startMs": 115217,
+          "endMs": 115483
+        },
+        {
+          "text": "got",
+          "startMs": 115483,
+          "endMs": 116150
+        },
+        {
+          "text": "away",
+          "startMs": 116150,
+          "endMs": 117657
+        }
+      ]
+    },
+    {
+      "text": "The one that got away",
+      "startMs": 118059,
+      "endMs": 120673,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 118059,
+          "endMs": 118363
+        },
+        {
+          "text": "one",
+          "startMs": 118363,
+          "endMs": 118747
+        },
+        {
+          "text": "that",
+          "startMs": 118747,
+          "endMs": 119163
+        },
+        {
+          "text": "got",
+          "startMs": 119163,
+          "endMs": 119512
+        },
+        {
+          "text": "away",
+          "startMs": 119512,
+          "endMs": 120673
+        }
+      ]
+    },
+    {
+      "text": "The one",
+      "startMs": 121601,
+      "endMs": 124102,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 121601,
+          "endMs": 121929
+        },
+        {
+          "text": "one",
+          "startMs": 121929,
+          "endMs": 124102
+        }
+      ]
+    },
+    {
+      "text": "The one",
+      "startMs": 125166,
+      "endMs": 127569,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 125166,
+          "endMs": 125489
+        },
+        {
+          "text": "one",
+          "startMs": 125489,
+          "endMs": 127569
+        }
+      ]
+    },
+    {
+      "text": "The one",
+      "startMs": 128734,
+      "endMs": 131134,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 128734,
+          "endMs": 128971
+        },
+        {
+          "text": "one",
+          "startMs": 128971,
+          "endMs": 131134
+        }
+      ]
+    },
+    {
+      "text": "The one that got away",
+      "startMs": 132434,
+      "endMs": 135017,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 132434,
+          "endMs": 132728
+        },
+        {
+          "text": "one",
+          "startMs": 132728,
+          "endMs": 133096
+        },
+        {
+          "text": "that",
+          "startMs": 133096,
+          "endMs": 133512
+        },
+        {
+          "text": "got",
+          "startMs": 133512,
+          "endMs": 133813
+        },
+        {
+          "text": "away",
+          "startMs": 133813,
+          "endMs": 135017
+        }
+      ]
+    },
+    {
+      "text": "All this money can't buy me a time machine, no",
+      "startMs": 135717,
+      "endMs": 142436,
+      "words": [
+        {
+          "text": "All",
+          "startMs": 135717,
+          "endMs": 136041
+        },
+        {
+          "text": "this",
+          "startMs": 136041,
+          "endMs": 136308
+        },
+        {
+          "text": "money",
+          "startMs": 136308,
+          "endMs": 136724
+        },
+        {
+          "text": "can't",
+          "startMs": 136724,
+          "endMs": 137158
+        },
+        {
+          "text": "buy",
+          "startMs": 137158,
+          "endMs": 137406
+        },
+        {
+          "text": "me",
+          "startMs": 137406,
+          "endMs": 137676
+        },
+        {
+          "text": "a",
+          "startMs": 137676,
+          "endMs": 137974
+        },
+        {
+          "text": "time",
+          "startMs": 137974,
+          "endMs": 138708
+        },
+        {
+          "text": "machine,",
+          "startMs": 138708,
+          "endMs": 140689
+        },
+        {
+          "text": "no",
+          "startMs": 141142,
+          "endMs": 142436
+        }
+      ]
+    },
+    {
+      "text": "Can't replace you with a million rings, no",
+      "startMs": 143417,
+      "endMs": 149668,
+      "words": [
+        {
+          "text": "Can't",
+          "startMs": 143417,
+          "endMs": 143732
+        },
+        {
+          "text": "replace",
+          "startMs": 143732,
+          "endMs": 144281
+        },
+        {
+          "text": "you",
+          "startMs": 144281,
+          "endMs": 144713
+        },
+        {
+          "text": "with",
+          "startMs": 144713,
+          "endMs": 144881
+        },
+        {
+          "text": "a",
+          "startMs": 144881,
+          "endMs": 145230
+        },
+        {
+          "text": "million",
+          "startMs": 145230,
+          "endMs": 146518
+        },
+        {
+          "text": "rings,",
+          "startMs": 146518,
+          "endMs": 147676
+        },
+        {
+          "text": "no",
+          "startMs": 147939,
+          "endMs": 149668
+        }
+      ]
+    },
+    {
+      "text": "I should've told you what you meant to me, whoa",
+      "startMs": 150401,
+      "endMs": 156718,
+      "words": [
+        {
+          "text": "I",
+          "startMs": 150401,
+          "endMs": 150684
+        },
+        {
+          "text": "should've",
+          "startMs": 150684,
+          "endMs": 151334
+        },
+        {
+          "text": "told",
+          "startMs": 151334,
+          "endMs": 151769
+        },
+        {
+          "text": "you",
+          "startMs": 151769,
+          "endMs": 152118
+        },
+        {
+          "text": "what",
+          "startMs": 152118,
+          "endMs": 152284
+        },
+        {
+          "text": "you",
+          "startMs": 152284,
+          "endMs": 152484
+        },
+        {
+          "text": "meant",
+          "startMs": 152484,
+          "endMs": 153052
+        },
+        {
+          "text": "to",
+          "startMs": 153052,
+          "endMs": 153668
+        },
+        {
+          "text": "me,",
+          "startMs": 153668,
+          "endMs": 154852
+        },
+        {
+          "text": "whoa",
+          "startMs": 154852,
+          "endMs": 156718
+        }
+      ]
+    },
+    {
+      "text": "'Cause now I pay the price",
+      "startMs": 157517,
+      "endMs": 160950,
+      "words": [
+        {
+          "text": "'Cause",
+          "startMs": 157517,
+          "endMs": 157816
+        },
+        {
+          "text": "now",
+          "startMs": 157816,
+          "endMs": 158048
+        },
+        {
+          "text": "I",
+          "startMs": 158048,
+          "endMs": 158448
+        },
+        {
+          "text": "pay",
+          "startMs": 158448,
+          "endMs": 159048
+        },
+        {
+          "text": "the",
+          "startMs": 159048,
+          "endMs": 159282
+        },
+        {
+          "text": "price",
+          "startMs": 159282,
+          "endMs": 160950
+        }
+      ]
+    },
+    {
+      "text": "In another life, I would be your girl",
+      "startMs": 161318,
+      "endMs": 167868,
+      "words": [
+        {
+          "text": "In",
+          "startMs": 161318,
+          "endMs": 161596
+        },
+        {
+          "text": "another",
+          "startMs": 161596,
+          "endMs": 162945
+        },
+        {
+          "text": "life,",
+          "startMs": 162945,
+          "endMs": 164580
+        },
+        {
+          "text": "I",
+          "startMs": 164929,
+          "endMs": 165180
+        },
+        {
+          "text": "would",
+          "startMs": 165180,
+          "endMs": 165630
+        },
+        {
+          "text": "be",
+          "startMs": 165630,
+          "endMs": 166113
+        },
+        {
+          "text": "your",
+          "startMs": 166113,
+          "endMs": 166529
+        },
+        {
+          "text": "girl",
+          "startMs": 166529,
+          "endMs": 167868
+        }
+      ]
+    },
+    {
+      "text": "We'd keep all our promises, be us against the world",
+      "startMs": 168436,
+      "endMs": 175169,
+      "words": [
+        {
+          "text": "We'd",
+          "startMs": 168436,
+          "endMs": 168681
+        },
+        {
+          "text": "keep",
+          "startMs": 168681,
+          "endMs": 169199
+        },
+        {
+          "text": "all",
+          "startMs": 169199,
+          "endMs": 169615
+        },
+        {
+          "text": "our",
+          "startMs": 169615,
+          "endMs": 170031
+        },
+        {
+          "text": "promises,",
+          "startMs": 170031,
+          "endMs": 171649
+        },
+        {
+          "text": "be",
+          "startMs": 171649,
+          "endMs": 171916
+        },
+        {
+          "text": "us",
+          "startMs": 171916,
+          "endMs": 172532
+        },
+        {
+          "text": "against",
+          "startMs": 172532,
+          "endMs": 173399
+        },
+        {
+          "text": "the",
+          "startMs": 173399,
+          "endMs": 173732
+        },
+        {
+          "text": "world",
+          "startMs": 173732,
+          "endMs": 175169
+        }
+      ]
+    },
+    {
+      "text": "In another life, I would make you stay",
+      "startMs": 175569,
+      "endMs": 182201,
+      "words": [
+        {
+          "text": "In",
+          "startMs": 175569,
+          "endMs": 175988
+        },
+        {
+          "text": "another",
+          "startMs": 175988,
+          "endMs": 177223
+        },
+        {
+          "text": "life,",
+          "startMs": 177223,
+          "endMs": 178905
+        },
+        {
+          "text": "I",
+          "startMs": 179223,
+          "endMs": 179505
+        },
+        {
+          "text": "would",
+          "startMs": 179505,
+          "endMs": 179921
+        },
+        {
+          "text": "make",
+          "startMs": 179921,
+          "endMs": 180388
+        },
+        {
+          "text": "you",
+          "startMs": 180388,
+          "endMs": 180772
+        },
+        {
+          "text": "stay",
+          "startMs": 180772,
+          "endMs": 182201
+        }
+      ]
+    },
+    {
+      "text": "So I don't have to say you were the one that got away",
+      "startMs": 182617,
+      "endMs": 189318,
+      "words": [
+        {
+          "text": "So",
+          "startMs": 182617,
+          "endMs": 182913
+        },
+        {
+          "text": "I",
+          "startMs": 182913,
+          "endMs": 183132
+        },
+        {
+          "text": "don't",
+          "startMs": 183132,
+          "endMs": 183516
+        },
+        {
+          "text": "have",
+          "startMs": 183516,
+          "endMs": 183932
+        },
+        {
+          "text": "to",
+          "startMs": 183932,
+          "endMs": 184332
+        },
+        {
+          "text": "say",
+          "startMs": 184332,
+          "endMs": 184982
+        },
+        {
+          "text": "you",
+          "startMs": 184982,
+          "endMs": 185281
+        },
+        {
+          "text": "were",
+          "startMs": 185281,
+          "endMs": 185865
+        },
+        {
+          "text": "the",
+          "startMs": 185865,
+          "endMs": 186148
+        },
+        {
+          "text": "one",
+          "startMs": 186148,
+          "endMs": 186846
+        },
+        {
+          "text": "that",
+          "startMs": 186846,
+          "endMs": 187148
+        },
+        {
+          "text": "got",
+          "startMs": 187148,
+          "endMs": 187748
+        },
+        {
+          "text": "away",
+          "startMs": 187748,
+          "endMs": 189318
+        }
+      ]
+    },
+    {
+      "text": "The one that got away",
+      "startMs": 189801,
+      "endMs": 192436,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 189801,
+          "endMs": 190057
+        },
+        {
+          "text": "one",
+          "startMs": 190057,
+          "endMs": 190489
+        },
+        {
+          "text": "that",
+          "startMs": 190489,
+          "endMs": 190841
+        },
+        {
+          "text": "got",
+          "startMs": 190841,
+          "endMs": 191222
+        },
+        {
+          "text": "away",
+          "startMs": 191222,
+          "endMs": 192436
+        }
+      ]
+    },
+    {
+      "text": "The one",
+      "startMs": 193244,
+      "endMs": 196407,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 193244,
+          "endMs": 193657
+        },
+        {
+          "text": "one",
+          "startMs": 193657,
+          "endMs": 195828
+        }
+      ]
+    },
+    {
+      "text": "The one",
+      "startMs": 196825,
+      "endMs": 200265,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 196825,
+          "endMs": 197140
+        },
+        {
+          "text": "one",
+          "startMs": 197140,
+          "endMs": 199225
+        }
+      ]
+    },
+    {
+      "text": "The one",
+      "startMs": 200551,
+      "endMs": 204047,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 200551,
+          "endMs": 200882
+        },
+        {
+          "text": "one",
+          "startMs": 200882,
+          "endMs": 202916
+        }
+      ]
+    },
+    {
+      "text": "In another life, I would make you stay",
+      "startMs": 204247,
+      "endMs": 210865,
+      "words": [
+        {
+          "text": "In",
+          "startMs": 204247,
+          "endMs": 204623
+        },
+        {
+          "text": "another",
+          "startMs": 204623,
+          "endMs": 205890
+        },
+        {
+          "text": "life,",
+          "startMs": 205890,
+          "endMs": 207588
+        },
+        {
+          "text": "I",
+          "startMs": 207940,
+          "endMs": 208191
+        },
+        {
+          "text": "would",
+          "startMs": 208191,
+          "endMs": 208591
+        },
+        {
+          "text": "make",
+          "startMs": 208591,
+          "endMs": 209023
+        },
+        {
+          "text": "you",
+          "startMs": 209023,
+          "endMs": 209423
+        },
+        {
+          "text": "stay",
+          "startMs": 209423,
+          "endMs": 210865
+        }
+      ]
+    },
+    {
+      "text": "So I don't have to say you were the one that got away",
+      "startMs": 211247,
+      "endMs": 217999,
+      "words": [
+        {
+          "text": "So",
+          "startMs": 211247,
+          "endMs": 211474
+        },
+        {
+          "text": "I",
+          "startMs": 211474,
+          "endMs": 211725
+        },
+        {
+          "text": "don't",
+          "startMs": 211725,
+          "endMs": 212109
+        },
+        {
+          "text": "have",
+          "startMs": 212109,
+          "endMs": 212559
+        },
+        {
+          "text": "to",
+          "startMs": 212559,
+          "endMs": 212959
+        },
+        {
+          "text": "say",
+          "startMs": 212959,
+          "endMs": 213674
+        },
+        {
+          "text": "you",
+          "startMs": 213674,
+          "endMs": 213991
+        },
+        {
+          "text": "were",
+          "startMs": 213991,
+          "endMs": 214477
+        },
+        {
+          "text": "the",
+          "startMs": 214477,
+          "endMs": 214791
+        },
+        {
+          "text": "one",
+          "startMs": 214791,
+          "endMs": 215458
+        },
+        {
+          "text": "that",
+          "startMs": 215458,
+          "endMs": 215775
+        },
+        {
+          "text": "got",
+          "startMs": 215775,
+          "endMs": 216442
+        },
+        {
+          "text": "away",
+          "startMs": 216442,
+          "endMs": 217999
+        }
+      ]
+    },
+    {
+      "text": "The one that got away",
+      "startMs": 218465,
+      "endMs": 221548,
+      "words": [
+        {
+          "text": "The",
+          "startMs": 218465,
+          "endMs": 218705
+        },
+        {
+          "text": "one",
+          "startMs": 218705,
+          "endMs": 219038
+        },
+        {
+          "text": "that",
+          "startMs": 219038,
+          "endMs": 219454
+        },
+        {
+          "text": "got",
+          "startMs": 219454,
+          "endMs": 219804
+        },
+        {
+          "text": "away",
+          "startMs": 219804,
+          "endMs": 221548
         }
       ]
     }
   ],
-  "durationMs": 51048
+  "durationMs": 222248
 }

@@ -1,5 +1,5 @@
-// Exact dot-art rose mask recovered from Verci 2.1 (Verci/MagneticScene.swift).
-// 'o' = petal dots, 'l' = stem and leaf dots.
+
+
 export const ROSE_ROWS = [
   "................................................oooooooooooooooooooo...................................................",
   "...............................................ooooooooooooooooooooo...................................................",

@@ -71,7 +71,7 @@ function applyLook() {
   const pal = paletteNow();
   const cover = player?.coverPalette;
   const album1 = pal.highlight || '#f1d6a8';
-  // Two-tone like Lumn: highlight + a neighbour hue, nudged by any real secondary.
+
   const sec = cover?.secondary && cover.secondary.toLowerCase() !== '#ffffff' ? cover.secondary : null;
   const album2 = sec ? shiftHue(sec, 18, 1, 1) : shiftHue(album1, 46, 1.05, 0.98);
   const override = !!settings.ambientOverride;

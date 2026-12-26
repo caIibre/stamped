@@ -9,20 +9,22 @@ const mockPlatform = params.get('platform') === 'macos' ? 'macos' : 'windows';
 export const DISCORD_URL = 'https://discord.gg/dyhF7492h2';
 
 const BASE_SETTINGS = {
-  style: 'karaoke',
-  previewStyle: 'karaoke',
-  pinned: [],
+  style: 'liner',
+  previewStyle: 'liner',
+  pinned: ['liner'],
+  highlightFx: 'sweep',
   font: 'sf-pro',
-  size: 1,
-  lyricColor: '#f4efe8',
-  highlightColor: '#f2a195',
-  secondaryColor: '#ffffff',
+  size: 0.8,
+  lyricColor: '#f3ead8',
+  highlightColor: '#c9b5ba',
+  secondaryColor: '#e6ebf5',
   matchCover: true,
   keepAwake: true,
   showLyrics: true,
   wallpaper: true,
   showWhenUnlocked: true,
   customSyncEnabled: false,
+  provider: 'auto',
   showOn: null,
   ambient: true,
   ambientPulse: true,
@@ -35,6 +37,13 @@ const BASE_SETTINGS = {
   ambientSecondary: '#7aa8ff',
   ambientMix: 0.6,
   ambientDisplays: null,
+  blurStrength: 60,
+  blurType: 'frosted',
+  transition: 'smooth',
+  transitionMs: 900,
+  fps: 60,
+  renderQuality: '1080p',
+  usageMode: 'eco',
 };
 
 let mock = null;
@@ -95,6 +104,7 @@ function applyMockPatch(patch) {
   if (typeof patch.style === 'string') s.style = patch.style;
   if (typeof patch.previewStyle === 'string') s.previewStyle = patch.previewStyle;
   if (Array.isArray(patch.pinned)) s.pinned = [...new Set(patch.pinned)];
+  if (typeof patch.highlightFx === 'string' && ['sweep', 'glow', 'classic', 'soft'].includes(patch.highlightFx)) s.highlightFx = patch.highlightFx;
   if (typeof patch.font === 'string') s.font = patch.font;
   if (typeof patch.size === 'number') s.size = Math.min(2, Math.max(0.6, patch.size));
   for (const key of ['lyricColor', 'highlightColor', 'secondaryColor']) {
@@ -114,6 +124,7 @@ function applyMockPatch(patch) {
   if (typeof patch.ambientPrimary === 'string') s.ambientPrimary = patch.ambientPrimary.toLowerCase();
   if (typeof patch.ambientSecondary === 'string') s.ambientSecondary = patch.ambientSecondary.toLowerCase();
   if (typeof patch.ambientMix === 'number') s.ambientMix = Math.min(0.85, Math.max(0.15, patch.ambientMix));
+  if (typeof patch.provider === 'string' && ['auto', 'spotify', 'apple', 'liner'].includes(patch.provider)) s.provider = patch.provider;
   if ('ambientDisplays' in patch) s.ambientDisplays = patch.ambientDisplays;
   if (Array.isArray(patch.showOn)) s.showOn = [...patch.showOn];
   return before !== JSON.stringify(s);
@@ -145,7 +156,8 @@ async function mockBoot() {
     loops: 0,
     shift: 0,
     cursor: null,
-    palette: { text: '#eef3ff', highlight: '#86b4ff', secondary: '#ffffff' },
+    palette: { text: '#f3ead8', highlight: '#c9b5ba', secondary: '#e6ebf5' },
+    installed: { spotify: true, apple: true, liner: true },
   };
   const qStyle = params.get('style');
   if (qStyle) {
@@ -168,6 +180,7 @@ async function invokeMock(cmd, args = {}) {
         platform: mockPlatform,
         displays: mockDisplayState(),
         player: mockPlayerState(),
+        installed: { ...m.installed },
         version: '2.2',
         demo: true,
         discordUrl: DISCORD_URL,
@@ -193,7 +206,13 @@ async function invokeMock(cmd, args = {}) {
     case 'list_displays':
       return mockDisplayState();
     case 'get_artwork':
-      return null;
+      return { key: `demo|${m.loops}`, dataUrl: new URL('../../assets/preview.png', import.meta.url).href, mime: 'image/png' };
+    case 'provider_installed':
+      return { ...m.installed };
+    case 'open_provider_install':
+      return true;
+    case 'perf_stats':
+      return { cpu: 0, ramMb: 0, cores: 4 };
     case 'push_snapshot':
       return true;
     case 'open_discord':

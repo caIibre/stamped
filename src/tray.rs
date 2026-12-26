@@ -10,7 +10,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let menu = build_menu(app)?;
     let icon = app.default_window_icon().cloned();
     let mut builder = TrayIconBuilder::with_id("stamped-tray")
-        .tooltip("Stamped — synced lyrics stamped to your wallpaper")
+        .tooltip("Stamped")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu_event)

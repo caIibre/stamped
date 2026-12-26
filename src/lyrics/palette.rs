@@ -63,7 +63,7 @@ fn hex(rgb: Rgb) -> String {
     format!("#{:02x}{:02x}{:02x}", f(rgb.0), f(rgb.1), f(rgb.2))
 }
 
-/// WCAG relative luminance of a linearised channel.
+
 fn lin(v: f32) -> f32 {
     if v <= 0.04045 {
         v / 12.92
@@ -76,7 +76,7 @@ fn luminance(c: Rgb) -> f32 {
     0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2)
 }
 
-/// WCAG contrast ratio between two colours, from 1 to 21.
+
 pub fn contrast(a: Rgb, b: Rgb) -> f32 {
     let (la, lb) = (luminance(a), luminance(b));
     let (hi, lo) = if la > lb { (la, lb) } else { (lb, la) };
@@ -89,13 +89,13 @@ fn parse_hex(s: &str) -> Rgb {
     (((n >> 16) & 255) as f32 / 255.0, ((n >> 8) & 255) as f32 / 255.0, (n & 255) as f32 / 255.0)
 }
 
-/// The backdrop lyric text sits on: a dark scrim over the blurred cover.
+
 fn scrim_for(mean: Rgb) -> Rgb {
     let m = 0.16;
     (mean.0 * m, mean.1 * m, mean.2 * m)
 }
 
-/// Pushes a colour toward white until it clears `min_ratio` against `bg`.
+
 fn guard(mut c: Rgb, bg: Rgb, min_ratio: f32) -> Rgb {
     let mut steps = 0;
     while contrast(c, bg) < min_ratio && steps < 40 {
@@ -106,43 +106,41 @@ fn guard(mut c: Rgb, bg: Rgb, min_ratio: f32) -> Rgb {
     c
 }
 
-/// Builds a lyric palette from album artwork. The most dominant hue becomes
-/// the highlight and tints the text; every colour is contrast-guarded against
-/// a dark scrim over the blurred art, so black or grey covers still give
-/// readable light text instead of vanishing into the background.
+
 pub fn from_image(bytes: &[u8]) -> Option<Palette> {
     let img = image::load_from_memory(bytes).ok()?.thumbnail(64, 64).to_rgb8();
-    let mut buckets: Vec<(f32, f32, f32, f32, f32)> = vec![(0.0, 0.0, 0.0, 0.0, 0.0); 36]; // weight, r, g, b, count
-    let mut vivid_total = 0.0f32;
+    const B: usize = 32;
+    let n_buckets = B * B * B;
+    let mut cnt = vec![0u32; n_buckets];
+    let mut sum_r = vec![0.0f64; n_buckets];
+    let mut sum_g = vec![0.0f64; n_buckets];
+    let mut sum_b = vec![0.0f64; n_buckets];
     let mut mean = (0.0f32, 0.0f32, 0.0f32);
     let mut n = 0.0f32;
-    let mut sat_sum = 0.0f32;
-    let mut mean_h = (0.0f32, 0.0f32); // cos/sin weighted hue of all coloured pixels
+    let mut mean_h = (0.0f32, 0.0f32);
     for p in img.pixels() {
         let (r, g, b) = (p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0);
         mean.0 += r;
         mean.1 += g;
         mean.2 += b;
         n += 1.0;
-        let (h, s, l) = rgb_to_hsl(r, g, b);
+        let (h, s, _l) = rgb_to_hsl(r, g, b);
         if s >= 0.08 {
             mean_h.0 += h.cos() * s;
             mean_h.1 += h.sin() * s;
         }
-        if s < 0.10 || l < 0.07 || l > 0.97 {
+        let mx = p[0].max(p[1]).max(p[2]) as f32 / 255.0;
+        let mn = p[0].min(p[1]).min(p[2]) as f32 / 255.0;
+        let lum = (mx + mn) / 2.0;
+        // Skip near-black and near-white pixels when looking for the cover colour.
+        if lum < 0.05 || lum > 0.965 {
             continue;
         }
-        let idx = ((h * 36.0).floor() as usize).min(35);
-        // Weight saturated, mid-tone pixels higher: they carry the cover's colour identity.
-        let score = s * (0.35 + (1.0 - (l - 0.5).abs() * 1.3).max(0.0));
-        let bkt = &mut buckets[idx];
-        bkt.0 += score;
-        bkt.1 += r * score;
-        bkt.2 += g * score;
-        bkt.3 += b * score;
-        bkt.4 += 1.0;
-        vivid_total += score;
-        sat_sum += s * score;
+        let idx = (((p[0] >> 3) as usize) << 10) | (((p[1] >> 3) as usize) << 5) | ((p[2] >> 3) as usize);
+        cnt[idx] += 1;
+        sum_r[idx] += p[0] as f64;
+        sum_g[idx] += p[1] as f64;
+        sum_b[idx] += p[2] as f64;
     }
     if n <= 0.0 {
         return None;
@@ -152,44 +150,72 @@ pub fn from_image(bytes: &[u8]) -> Option<Palette> {
     mean.2 /= n;
     let bg = scrim_for(mean);
 
-    let best = buckets
-        .iter()
-        .enumerate()
-        .max_by(|(_, a), (_, b)| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))?;
-    let bucket = best.1;
-    let has_colour = vivid_total > 0.0 && bucket.0 / vivid_total >= 0.12 && bucket.4 >= 6.0;
+    // Most-used colour: the bucket with the largest pixel count.
+    let mut dom: Option<usize> = None;
+    let mut dom_count = 0u32;
+    for (i, &c) in cnt.iter().enumerate() {
+        if c > dom_count {
+            dom_count = c;
+            dom = Some(i);
+        }
+    }
+    let fallback = |tint_h: f32| Palette {
+        text: hex(guard(hsl_to_rgb(tint_h, 0.04, 0.94), bg, 9.0)),
+        highlight: hex(guard(hsl_to_rgb(tint_h, 0.04, 0.86), bg, 5.0)),
+        secondary: "#ffffff".into(),
+    };
 
-    if has_colour {
-        let (h_idx, bkt) = best;
-        let avg = (bkt.1 / bkt.0, bkt.2 / bkt.0, bkt.3 / bkt.0);
-        let (bh, bs, bl) = rgb_to_hsl(avg.0, avg.1, avg.2);
-        // Smooth the bucket hue with the bucket centre so neighbouring reds agree.
-        let _ = h_idx;
-        let s_dom = (sat_sum / vivid_total).clamp(0.1, 1.0);
-        let text = hsl_to_rgb(bh, (s_dom * 0.62).clamp(0.20, 0.52), 0.92);
-        let text = guard(text, bg, 8.0);
-        // Highlight = the dominant cover colour itself, lifted only enough to
-        // stay readable on the dark backdrop.
-        let hl_l = bl.clamp(0.52, 0.68);
-        let hl = hsl_to_rgb(bh, (bs.max(0.68)).clamp(0.68, 0.98), hl_l);
-        let hl = guard(hl, bg, 5.0);
-        Some(Palette { text: hex(text), highlight: hex(hl), secondary: "#ffffff".into() })
-    } else {
-        // Black, white or grey cover: lift the neutral tone into a soft shade
-        // and keep the faintest tint the cover has, so nothing goes dark-on-dark.
-        let (mh, ms, ml) = rgb_to_hsl(mean.0, mean.1, mean.2);
+    let Some(dk) = dom else {
+        let (mh, ms, _ml) = rgb_to_hsl(mean.0, mean.1, mean.2);
         let tint_h = if ms > 0.02 {
             mh
         } else if mean_h.0.abs() + mean_h.1.abs() > 0.0001 {
             mean_h.1.atan2(mean_h.0) / (2.0 * std::f32::consts::PI)
         } else {
-            0.08 // warm paper shade for pure black / white art
+            0.08
         };
-        let _ = ml;
-        let text = guard(hsl_to_rgb(tint_h, 0.10, 0.93), bg, 9.0);
-        let highlight = guard(hsl_to_rgb(tint_h, 0.26, 0.80), bg, 6.0);
-        Some(Palette { text: hex(text), highlight: hex(highlight), secondary: "#ffffff".into() })
+        return Some(fallback(tint_h));
+    };
+
+    let total: u32 = cnt.iter().sum();
+    let dc = cnt[dk] as f64;
+    let dom_rgb = ((sum_r[dk] / dc / 255.0) as f32, (sum_g[dk] / dc / 255.0) as f32, (sum_b[dk] / dc / 255.0) as f32);
+    let (dh, ds, dl) = rgb_to_hsl(dom_rgb.0, dom_rgb.1, dom_rgb.2);
+
+    // Vibrant colour: the most vivid bucket that still covers enough of the art.
+    let mut vib: Option<(f32, f32, f32)> = None;
+    let mut vib_score = 0.0f32;
+    let need = (total as f32 * 0.004).max(6.0);
+    for (i, &c) in cnt.iter().enumerate() {
+        if c == 0 || (c as f32) < need {
+            continue;
+        }
+        let cf = c as f64;
+        let r = (sum_r[i] / cf / 255.0) as f32;
+        let g = (sum_g[i] / cf / 255.0) as f32;
+        let b = (sum_b[i] / cf / 255.0) as f32;
+        let (h, s, l) = rgb_to_hsl(r, g, b);
+        if s < 0.32 || l < 0.20 || l > 0.86 {
+            continue;
+        }
+        let score = s * (0.45 + 0.55 * (c as f32 / dom_count as f32).sqrt());
+        if score > vib_score {
+            vib_score = score;
+            vib = Some((h, s, l));
+        }
     }
+
+    let text = guard(hsl_to_rgb(dh, (ds * 0.5).clamp(0.03, 0.20), 0.94), bg, 8.0);
+    let dom_usable = ds >= 0.12 && dl >= 0.12 && dl <= 0.92;
+    let hl = if dom_usable {
+        hsl_to_rgb(dh, (ds * 1.25 + 0.12).clamp(0.42, 0.95), dl.clamp(0.56, 0.72))
+    } else if let Some((vh, vs, vl)) = vib {
+        hsl_to_rgb(vh, (vs * 1.25 + 0.12).clamp(0.42, 0.95), vl.clamp(0.56, 0.72))
+    } else {
+        hsl_to_rgb(dh, 0.04, 0.86)
+    };
+    let hl = guard(hl, bg, 5.0);
+    Some(Palette { text: hex(text), highlight: hex(hl), secondary: "#ffffff".into() })
 }
 
 #[cfg(test)]
@@ -234,6 +260,16 @@ mod tests {
         assert!(hl.2 > hl.0 + 0.15, "highlight should stay blue: {}", pal.highlight);
         assert!(contrast(text, (0.02, 0.02, 0.03)) >= 8.0, "text contrast {}", pal.text);
         assert!(contrast(hl, (0.02, 0.02, 0.03)) >= 5.0, "highlight contrast {}", pal.highlight);
+    }
+
+    #[test]
+    fn dark_neutral_cover_gets_neutral_highlight() {
+        let bytes = png_of(16, 16, |_, _| [22, 21, 20]);
+        let pal = from_image(&bytes).expect("palette");
+        let hl = parse_hex(&pal.highlight);
+        let spread = (hl.0.max(hl.1).max(hl.2)) - (hl.0.min(hl.1).min(hl.2));
+        assert!(spread < 0.08, "highlight should stay neutral, got {}", pal.highlight);
+        assert!(luminance(hl) > 0.55, "highlight should be light, got {}", pal.highlight);
     }
 
     #[test]

@@ -8,7 +8,7 @@ export function esc(s) {
     .replace(/"/g, '&quot;');
 }
 
-/// Fills in word timings for line-synced lyrics so every style can work word by word.
+
 export function prepareLyrics(raw) {
   if (!raw || !Array.isArray(raw.lines)) return { wordSynced: false, lines: [] };
   const lines = raw.lines.map((line) => {
@@ -35,7 +35,7 @@ export function prepareLyrics(raw) {
   return { wordSynced: !!raw.wordSynced, lines };
 }
 
-/// Returns the line that is currently being shown and the last word that started.
+
 export function activeAt(lyrics, t) {
   const lines = lyrics?.lines || [];
   let line = -1;
@@ -53,7 +53,7 @@ export function activeAt(lyrics, t) {
   return { line, word };
 }
 
-/// 'past' | 'now' | 'next' for word j when `word` is the latest started word.
+
 export function wordState(w, j, word, t) {
   if (j < word) return 'past';
   if (j === word) return t <= w.endMs + 140 ? 'now' : 'past';
@@ -79,7 +79,7 @@ export function applyWordStates(root, line, word, t) {
 }
 
 export function paletteFor(settings, player) {
-  // The cover's dominant colour drives the text wherever artwork is known.
+
   if (settings?.matchCover !== false && player?.coverPalette) return player.coverPalette;
   return {
     text: settings?.lyricColor || '#f3ead8',
@@ -88,8 +88,7 @@ export function paletteFor(settings, player) {
   };
 }
 
-/// Minimum horizontal gap between the active word's start and the playhead.
-/// The player clock is smoothed in Rust; this keeps the highlight crisp.
+
 export function lineAt(lyrics, t) {
   const lines = lyrics?.lines || [];
   let line = -1;
@@ -113,8 +112,8 @@ export function applyVars(el, palette, fontStack, scale) {
 }
 
 let previewPromise = null;
-/// Loads the built-in preview song ("Blue Hour"): navy sleeve plus sample lyrics
-/// used by the style tiles and by the stage whenever no music is playing.
+
+
 export function loadPreview() {
   if (!previewPromise) {
     previewPromise = fetch(new URL('../../assets/preview.json', import.meta.url))

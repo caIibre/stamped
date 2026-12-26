@@ -11,8 +11,8 @@ name = "stamped_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-# Embeds the ui/ folder in the binary so plain `cargo build --release` gives a
-# self-contained app (the Tauri CLI enables this feature automatically).
+
+
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 
@@ -37,7 +37,10 @@ windows = { version = "0.61", features = [
   "Storage_Streams",
   "System_UserProfile",
   "Win32_System_Power",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Threading",
   "Win32_System_Com",
+  "Win32_System_LibraryLoader",
   "Win32_Graphics_Gdi",
   "Win32_Foundation",
   "Win32_UI_WindowsAndMessaging",
@@ -46,5 +49,5 @@ windows = { version = "0.61", features = [
 [profile.release]
 opt-level = "s"
 lto = true
-codegen-units = 1
+codegen-units = 8
 strip = true

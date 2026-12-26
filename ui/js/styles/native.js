@@ -1,23 +1,19 @@
-import { esc, activeAt, applyWordStates } from '../shared/lyrics.js';
-import { iconFor, iconSvg, iconKeyFor } from '../shared/icons.js';
+import { esc, activeAt } from '../shared/lyrics.js';
+import { iconSvg, iconKeyFor } from '../shared/icons.js';
+import { wordsHtml, createSweep } from './sweep.js';
 
-function wordsHtml(line) {
-  const ws = line.words?.length ? line.words : [{ text: line.text, startMs: line.startMs, endMs: line.endMs }];
-  return ws.map((w, j) => `<span class="w bw" data-j="${j}">${esc(w.text)}</span>`).join(' ');
-}
-
-/* ── Native Design: Messages thread ────────────────────────── */
 
 export function mountNativeDesign(root, ctx) {
   const lyrics = ctx.lyrics;
   const thread = document.createElement('div');
   thread.className = 'nd-thread';
   root.appendChild(thread);
+  const sweep = createSweep(lyrics);
   let built = -2;
 
   return {
     update(t) {
-      const { line, word } = activeAt(lyrics, t);
+      const { line } = activeAt(lyrics, t);
       if (line < 0) {
         if (built !== -1) {
           built = -1;
@@ -34,18 +30,17 @@ export function mountNativeDesign(root, ctx) {
           const side = row % 2 === 0 ? 'right' : 'left';
           const endsGroup = i === line || i + 1 >= lyrics.lines.length || Math.floor((i + 1) / 3) !== row;
           parts.push(
-            `<div class="nd-row ${side} ${i === line ? 'is-new' : ''}"><div class="nd-bubble ${side} ${endsGroup ? 'tail' : ''}" data-i="${i}">${wordsHtml(lyrics.lines[i])}</div></div>`,
+            `<div class="nd-row ${side} ${i === line ? 'is-new' : ''}"><div class="nd-bubble ${side} ${endsGroup ? 'tail' : ''}" data-i="${i}">${wordsHtml(lyrics.lines[i], { static: i !== line })}</div></div>`,
           );
         }
         thread.innerHTML = parts.join('');
       }
       const cur = thread.querySelector(`.nd-bubble[data-i="${line}"]`);
-      if (cur) applyWordStates(cur, lyrics.lines[line], word, t);
+      if (cur) sweep.paint(cur, lyrics.lines[line], t);
     },
   };
 }
 
-/* ── Native Design Money: payments for every line ──────────── */
 
 function hash(str) {
   let h = 0;
@@ -58,11 +53,12 @@ export function mountNativeMoney(root, ctx) {
   const stack = document.createElement('div');
   stack.className = 'ndm-stack';
   root.appendChild(stack);
+  const sweep = createSweep(lyrics);
   let built = -2;
 
   return {
     update(t) {
-      const { line, word } = activeAt(lyrics, t);
+      const { line } = activeAt(lyrics, t);
       if (line < 0) {
         if (built !== -1) {
           built = -1;
@@ -97,15 +93,12 @@ export function mountNativeMoney(root, ctx) {
           </div>`;
       }
       const cur = stack.querySelector('.ndm-line');
-      if (cur) applyWordStates(cur, lyrics.lines[line], word, t);
+      if (cur) sweep.paint(cur, lyrics.lines[line], t);
     },
   };
 }
 
-/* ── Native Design Map ─────────────────────────────────────── */
 
-/// Real Apple Maps landmark list from Verci 2.1, arranged so line two of the
-/// demo song lands on Marina Bay, Singapore as on the site.
 const PLACES = [
   'Shibuya Crossing, Tokyo',
   'Marina Bay, Singapore',
@@ -204,6 +197,7 @@ export function mountNativeMap(root, ctx) {
   const wrap = document.createElement('div');
   wrap.className = 'ndmap';
   root.appendChild(wrap);
+  const sweep = createSweep(lyrics);
   let built = -2;
   let pinKey = '';
   let pinIcon = null;
@@ -221,8 +215,8 @@ export function mountNativeMap(root, ctx) {
       if (line !== built) {
         built = line;
         pinKey = '';
-        // The map card holds the previous line; the current line types out
-        // word by word in a blue bubble beneath it, as in the real app.
+
+
         const cardLine = Math.max(0, line - 1);
         const card = lyrics.lines[cardLine];
         const px = 30 + ((cardLine * 29 + 17) % 44);
@@ -233,21 +227,15 @@ export function mountNativeMap(root, ctx) {
         wrap.innerHTML = `<div class="ndmap-card">
             <div class="ndmap-map">${mapSvg(cardLine)}<div class="ndmap-pin" style="left:${px}%;top:${py}%"><span class="ndmap-pin-glyph"></span></div><div class="ndmap-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Maps</div></div>
             <div class="ndmap-info">
-              <div class="ndmap-text">${wordsHtml(card)}</div>
+              <div class="ndmap-text">${wordsHtml(card, { static: true })}</div>
               <div class="ndmap-place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0C5.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.2"/></svg><span>${esc(PLACES[cardLine % PLACES.length])}</span></div>
             </div>
           </div>
           ${bubble}`;
         pinIcon = wrap.querySelector('.ndmap-pin-glyph');
-        const cardLines = wrap.querySelectorAll('.ndmap-text .bw');
-        cardLines.forEach((el) => el.classList.remove('next'));
       }
       const cur = wrap.querySelector('.ndmap-bubble');
-      if (cur) {
-        applyWordStates(cur, lyrics.lines[line], word, t);
-        cur.querySelectorAll('.bw.next').forEach((el) => el.classList.add('ghost'));
-        cur.querySelectorAll('.bw:not(.next)').forEach((el) => el.classList.remove('ghost'));
-      }
+      if (cur) sweep.paint(cur, lyrics.lines[line], t);
       const cardLine = Math.max(0, line - 1);
       const key = pinIconFor(lyrics.lines[cardLine]);
       if (pinIcon && key !== pinKey) {
@@ -258,13 +246,13 @@ export function mountNativeMap(root, ctx) {
   };
 }
 
-/* ── Native Design Notifications ───────────────────────────── */
 
 export function mountNativeNotifications(root, ctx) {
   const lyrics = ctx.lyrics;
   const wrap = document.createElement('div');
   wrap.className = 'ndn';
   root.appendChild(wrap);
+  const sweep = createSweep(lyrics);
   let built = -2;
 
   function card(i, old) {
@@ -275,13 +263,13 @@ export function mountNativeNotifications(root, ctx) {
           <span class="ndn-appname">Music</span>
           <span class="ndn-time">${old ? '9:38 PM' : 'now'}</span>
         </div>
-        <div class="ndn-text">${wordsHtml(ln)}</div>
+        <div class="ndn-text">${wordsHtml(ln, { static: old })}</div>
       </div>`;
   }
 
   return {
     update(t) {
-      const { line, word } = activeAt(lyrics, t);
+      const { line } = activeAt(lyrics, t);
       if (line < 0) {
         if (built !== -1) {
           built = -1;
@@ -300,7 +288,7 @@ export function mountNativeNotifications(root, ctx) {
           <div class="ndn-stack">${olds.join('')}${card(line, false)}</div>`;
       }
       const cur = wrap.querySelector('.ndn-card.cur .ndn-text');
-      if (cur) applyWordStates(cur, lyrics.lines[line], word, t);
+      if (cur) sweep.paint(cur, lyrics.lines[line], t);
     },
   };
 }

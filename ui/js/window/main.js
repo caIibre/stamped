@@ -1,20 +1,69 @@
 import { invoke, on, isTauri, DISCORD_URL } from '../shared/bridge.js';
-import { FONTS, FAMILY_LABELS, styleById, avStyles, MOTIONS, setCustomFonts } from '../shared/catalog.js';
+import { FONTS, FAMILY_LABELS, HIGHLIGHT_FX, styleById, avStyles, MOTIONS, setCustomFonts } from '../shared/catalog.js';
 import { prepareLyrics, esc, applyVars, paletteFor, fontStackFor, loadPreview, lineAt } from '../shared/lyrics.js';
 import { mountStyle } from '../styles/index.js';
-import { artworkFor, DEFAULT_PALETTE } from '../shared/art.js';
-import { paintBackdrop, LYRIC_BASE } from '../shared/backdrop.js';
+import { artworkFor, DEFAULT_PALETTE, rememberArt } from '../shared/art.js';
+import { paintBackdrop, LYRIC_BASE, backdropBlur } from '../shared/backdrop.js';
+import { VizCanvas } from '../shared/viz.js';
 import { loadCustomFonts, toFontEntry, registerCustomFont } from '../shared/customfonts.js';
+import { d2Icon } from '../shared/d2icons.js';
+import { analyzeArt, emptyTone, inkFor } from '../shared/tone.js';
+import { wireChrome, setTip } from '../shared/chrome.js';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 
-const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8l4.4 4.4L19 6.8"/></svg>';
-const TACK = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 3.2h5.4v.9l-.7 4.2 3.1 3.1v1.5h-4.4v6.3l-.7 1.9-.7-1.9v-6.3H6.2v-1.5l3.1-3.1-.7-4.2z"/></svg>';
-const TACK_OUTLINE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M9.4 3.6h5.2M10.1 3.6l-.5 4.6-3 3.3v1.3h10.8v-1.3l-3-3.3-.5-4.6M12 12.8v6.4M12 19.2l-.9 1.6-.9-1.6"/></svg>';
-const SPOTIFY = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1ed760"/><path d="M6.5 9.2c3.8-1.1 7.9-.8 11.2 1.1M7.3 12.4c3.1-.9 6.5-.6 9.3 1M8 15.4c2.5-.7 5.2-.5 7.5.9" fill="none" stroke="#07130c" stroke-width="1.9" stroke-linecap="round"/></svg>';
-const APPLE_MUSIC = '<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#fb2c46"/><path d="M10.6 16.4V8.3l6.2-1.4v7.9" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.6" cy="16.6" r="2" fill="#fff"/><circle cx="14.8" cy="15" r="2" fill="#fff"/></svg>';
-const LINER = '<svg viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0d0d10"/><rect x="1" y="1" width="510" height="510" rx="111" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="2"/><path transform="translate(112 144) scale(6.4)" d="M4 0C1.79086 0 0 1.79086 0 4V27.2081C0 30.2751 3.30951 32.201 5.97608 30.6859L13.9629 26.1478C16.6295 24.6327 19.939 26.5587 19.939 29.6256V31C19.939 33.2091 21.7298 35 23.939 35H41C43.2091 35 45 33.2091 45 31V27.5586C45 25.3494 43.2091 23.5586 41 23.5586H35.2783C33.0691 23.5586 31.2783 21.7677 31.2783 19.5586V10.0519C31.2783 6.98497 27.9688 5.05899 25.3022 6.57411L17.3153 11.1121C14.6488 12.6273 11.3393 10.7013 11.3393 7.63433V4C11.3393 1.79086 9.54843 0 7.33929 0H4Z" fill="#ffffff"/></svg>';
+const ico = (body) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const I_CLOSE = ico('<path d="M6.4 6.4l11.2 11.2M17.6 6.4 6.4 17.6"/>');
+const I_CHECK = ico('<path d="M5 12.7l4.5 4.5L19 7.6"/>');
+const I_PIN_OUTLINE = ico('<path d="M9.3 4.6h5.4l-.8 5 2.9 3.1v1.5H7.2v-1.5l2.9-3.1-.8-5z"/><path d="M12 14.2v5.2"/>');
+const I_PIN = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.9 3.7h6.2c.4 0 .7.4.6.8l-.9 4.7 2.8 3c.3.3.5.7.5 1.1v.8c0 .6-.5 1.1-1.1 1.1h-4.3v4.6a.7.7 0 0 1-1.4 0v-4.6H7c-.6 0-1.1-.5-1.1-1.1v-.8c0-.4.2-.8.5-1.1l2.8-3-.9-4.7c-.1-.4.2-.8.6-.8z"/></svg>';
+const I_GRID = ico('<rect x="4" y="4" width="6.4" height="6.4" rx="1.9"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.9"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.9"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.9"/>');
+const I_LEFT = ico('<path d="M14.8 6 8.8 12l6 6"/>');
+const I_RIGHT = ico('<path d="M9.2 6l6 6-6 6"/>');
+const I_SUN = ico('<circle cx="12" cy="12" r="3.5"/><path d="M12 3.2v2.1M12 18.7v2.1M3.2 12h2.1M18.7 12h2.1M5.7 5.7l1.5 1.5M16.8 16.8l1.5 1.5M18.3 5.7l-1.5 1.5M7.2 16.8l-1.5 1.5"/>');
+const I_TEXT = ico('<path d="M5 7h14M12 7v11M8.6 18h6.8"/>');
+const I_FONT = ico('<path d="M5.6 18.2 10 5.8h1.2l4.4 12.4M7.3 14h6.2"/>');
+const I_DROP = ico('<path d="M12 3.6c3.6 4 5.6 6.6 5.6 9.3a5.6 5.6 0 0 1-11.2 0c0-2.7 2-5.3 5.6-9.3z"/>');
+const I_MOVE = ico('<path d="M12 3.8v16.4M3.8 12h16.4M9.3 6.5 12 3.8l2.7 2.7M9.3 17.5 12 20.2l2.7-2.7M6.5 9.3 3.8 12l2.7 2.7M17.5 9.3 20.2 12l-2.7 2.7"/>');
+const I_MONITOR = ico('<rect x="3.6" y="4.6" width="16.8" height="11.4" rx="2.4"/><path d="M9 19.4h6M12 16v3.4"/>');
+const I_STATS = ico('<path d="M6 19v-5.5M11 19V7.5M16 19v-8M20.5 19V4.8"/>');
+const I_BOLT = ico('<path d="M13.2 3.4 5.8 13.2h5.1l-.7 7.4 7.9-10.2h-5.3z"/>');
+const I_MIC = ico('<rect x="9.2" y="3.3" width="5.6" height="10.2" rx="2.8"/><path d="M6 11.4a6 6 0 0 0 12 0M12 17.4v3.2M9 20.6h6"/>');
+const I_FRAME = ico('<rect x="3.6" y="5" width="16.8" height="14" rx="2.8"/><path d="M10.2 9.4l4.6 2.6-4.6 2.6z"/>');
+const I_SPIRAL = ico('<path d="M12 12a1.4 1.4 0 1 1 1.4 1.4A3 3 0 0 1 10.4 10a4.6 4.6 0 0 1 4.6-4.6A6.2 6.2 0 0 1 21 11.6a7.8 7.8 0 0 1-7.8 7.8A9.2 9.2 0 0 1 4 10.2"/>');
+const I_PHONE = ico('<rect x="7.2" y="3.2" width="9.6" height="17.6" rx="2.6"/><path d="M10.8 17.8h2.4"/>');
+const FAMILY_ICONS = {
+  all: d2Icon('widget-2-bold-duotone'),
+  kinetic: d2Icon('bolt-duotone-rounded'),
+  sing: d2Icon('mic-01-duotone-rounded'),
+  scenes: d2Icon('clapperboard-duotone-rounded'),
+  magnetic: d2Icon('flower-duotone-rounded'),
+  native: d2Icon('smartphone-duotone-rounded'),
+};
+const CHECK = I_CHECK;
+const TRANSITIONS = ['smooth', 'fade', 'slide', 'zoom', 'blur', 'flip', 'rise', 'none'];
+const TRANSITION_CHIPS = [
+  ['smooth', 'Smooth'],
+  ['fade', 'Fade'],
+  ['slide', 'Slide'],
+  ['zoom', 'Zoom'],
+  ['blur', 'Blur'],
+  ['flip', 'Flip'],
+  ['rise', 'Rise'],
+  ['none', 'Off'],
+];
+function txName() {
+  const v = S.settings?.transition;
+  return TRANSITIONS.includes(v) ? v : 'smooth';
+}
+function txMs() {
+  return Math.max(200, Math.min(2400, Number(S.settings?.transitionMs ?? 900) || 900));
+}
+const SPOTIFY = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="sp-badge"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#fff"/><g fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"><path d="M7 9.3c3.4-1 7.1-.7 10.2 1.2"/><path d="M7.7 12.5c2.8-.8 5.8-.5 8.3 1.1"/><path d="M8.4 15.5c2.2-.6 4.5-.4 6.5.9"/></g></mask></defs><rect x="1" y="1" width="22" height="22" rx="6.5" fill="currentColor" mask="url(#sp-badge)"/></svg>';
+const APPLE_MUSIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="am-badge"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#fff"/><path d="M10.6 16.4V8.3l6.2-1.4v7.9" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.6" cy="16.6" r="2.1" fill="#000"/><circle cx="14.8" cy="15" r="2.1" fill="#000"/></mask></defs><rect x="1" y="1" width="22" height="22" rx="6.5" fill="currentColor" mask="url(#am-badge)"/></svg>';
+const LINER = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="ln-badge"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#fff"/><path transform="translate(5.25 6.75) scale(0.3)" d="M4 0C1.79086 0 0 1.79086 0 4V27.2081C0 30.2751 3.30951 32.201 5.97608 30.6859L13.9629 26.1478C16.6295 24.6327 19.939 26.5587 19.939 29.6256V31C19.939 33.2091 21.7298 35 23.939 35H41C43.2091 35 45 33.2091 45 31V27.5586C45 25.3494 43.2091 23.5586 41 23.5586H35.2783C33.0691 23.5586 31.2783 21.7677 31.2783 19.5586V10.0519C31.2783 6.98497 27.9688 5.05899 25.3022 6.57411L17.3153 11.1121C14.6488 12.6273 11.3393 10.7013 11.3393 7.63433V4C11.3393 1.79086 9.54843 0 7.33929 0H4Z" fill="#000"/></mask></defs><rect x="1" y="1" width="22" height="22" rx="6.5" fill="currentColor" mask="url(#ln-badge)"/></svg>';
 const DISCORD = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.6 5.6A17 17 0 0 0 15.4 4.3l-.5 1a15.8 15.8 0 0 0-5.8 0l-.5-1A17 17 0 0 0 4.4 5.6 17.6 17.6 0 0 0 1.5 17.4a17.2 17.2 0 0 0 5.2 2.6l1.1-1.8a10 10 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.8a17.2 17.2 0 0 0 5.2-2.6 17.6 17.6 0 0 0-2.9-11.8zM8.8 15.2c-1 0-1.7-.9-1.7-1.9s.8-1.9 1.7-1.9 1.8.9 1.7 1.9c0 1-.8 1.9-1.7 1.9zm6.4 0c-1 0-1.7-.9-1.7-1.9s.8-1.9 1.7-1.9 1.8.9 1.7 1.9c0 1-.7 1.9-1.7 1.9z"/></svg>';
 
 function nudgeIcon(forward) {
@@ -28,6 +77,9 @@ const S = {
   displays: [],
   previewData: null,
   previewAt: 0,
+  demoMode: false,
+  liveAt: 0,
+  everLive: false,
   playerLyrics: null,
   lyricsKey: '',
   playerAt: 0,
@@ -44,8 +96,12 @@ const S = {
   tileEls: new Map(),
   panelKeys: {},
   playerPanelKey: '',
-  art: { key: '', url: '', mime: '', image: '', palette: null, ready: false, animated: false, video: false },
+  art: { key: '', pendingKey: '', url: '', mime: '', coverReady: false, animated: false, vizKey: '', vizUrl: '', vizMime: '', vizReady: false, pendingVizUrl: '', vizEl: 'a', vizHold: 0 },
+  installed: { spotify: false, apple: false, liner: false },
+  holdT: 0,
   hudDirty: true,
+  vizFrame: true,
+  stats: { frames: 0, draws: 0, work: 0, fps: 0, frameMs: 0, gpu: 0, drawsSec: 0, cpu: 0, ram: 0, at: 0, lastPoll: 0, polling: false },
   motionLayer: null,
   motionLine: -1,
   filter: 'all',
@@ -58,18 +114,20 @@ const S = {
   fontUrlDraft: '',
 };
 
-/* ── Time helpers ──────────────────────────────────────────── */
 
 function playerTime(now) {
   const p = S.player;
-  if (!p || !p.track) return previewTime(now);
+  if (S.demoMode || !p || !p.track) return previewTime(now);
+
+
+  if (p.lyricsState === 'searching') return Math.max(0, S.holdT) + (p.shiftSecs || 0) * 1000;
   let t = S.playerBase + (p.playing ? now - S.playerAt : 0);
   const dur = p.durationMs || p.track.durationMs || 0;
   if (dur > 0) t = Math.min(t, dur);
   return Math.max(0, t) + (p.shiftSecs || 0) * 1000;
 }
 
-/// Loops the built-in preview song from its first line whenever it starts.
+
 function previewTime(now) {
   const dur = S.previewData?.durationMs || 51000;
   return Math.max(0, (now - S.previewAt) % dur);
@@ -83,23 +141,27 @@ function lyricsKeyOf(p) {
 }
 
 function usesPlayer() {
-  return !!lyricsKeyOf(S.player);
+  if (S.demoMode) return false;
+  const p = S.player;
+  if (!p || !p.track) return false;
+  if (lyricsKeyOf(p)) return true;
+
+  return p.lyricsState === 'searching' && !!S.playerLyrics;
 }
 
 const EMPTY_LYRICS = { wordSynced: false, lines: [] };
 const PREVIEW_ART = new URL('../../assets/preview.png', import.meta.url).href;
 
-/// Lyrics for the stage: the playing song when it has synced lyrics, otherwise
-/// the built-in preview song so every style can be tried without music.
+
 function previewLyrics() {
   return usesPlayer() ? S.playerLyrics : S.previewData;
 }
 
 function previewing() {
-  return !S.player?.track && !!S.previewData;
+  return !!S.demoMode && !!S.previewData;
 }
 
-/// Pause ambient CSS motion while the window sits unfocused in preview mode.
+
 function syncAway() {
   const app = $('#app');
   if (!app) return;
@@ -110,10 +172,10 @@ function syncAway() {
 function refreshStageState() {
   const app = $('#app');
   if (!app) return;
-  const hasTrack = !!S.player?.track;
+  const hasTrack = !!S.player?.track && !S.demoMode;
   const hasLyrics = usesPlayer();
   const preview = previewing();
-  // No music: show the preview sleeve and its sample lyrics on the real stage.
+
   app.classList.toggle('is-idle', !hasTrack && !preview);
   app.classList.toggle('is-preview', preview);
   const stage = $('#stage');
@@ -123,20 +185,23 @@ function refreshStageState() {
   syncAway();
 }
 
-/* ── Palette & background ──────────────────────────────────── */
 
 function paletteNow() {
   if (!S.settings) return DEFAULT_PALETTE;
   const p = S.player;
-  // No track: the preview uses your own colours, navy and cream by default.
-  if (!p?.track) return paletteFor(S.settings, null);
-  const cover = p.coverPalette || null;
-  const view = cover ? { ...(p || {}), coverPalette: cover } : p;
-  return paletteFor(S.settings, view);
+  let pal;
+  if (S.demoMode || !p?.track) pal = paletteFor(S.settings, null);
+  else {
+    const cover = p.coverPalette || null;
+    const view = cover ? { ...(p || {}), coverPalette: cover } : p;
+    pal = paletteFor(S.settings, view);
+  }
+  if (S.settings.matchCover !== false && artTone.accent) {
+    pal = { ...pal, text: artTone.text || pal.text, highlight: artTone.accent };
+  }
+  return pal;
 }
 
-let colorCanvas = null;
-let colorCtx = null;
 function mixHex(a, b, t) {
   const m = (hex) => {
     const r = /^#?([0-9a-f]{6})$/i.exec(hex || '');
@@ -159,10 +224,13 @@ function updateBackground() {
   const bgEl = document.querySelector('.bg');
   const blurPct = Math.max(0, Math.min(100, Number(s.blurStrength ?? 60)));
   app.style.setProperty('--blur-amount', `${(blurPct * 0.7).toFixed(2)}px`);
+  app.style.setProperty('--bg-blur', `${(blurPct * 0.30).toFixed(2)}px`);
   app.style.setProperty('--art-x', `${Number(s.artX ?? 50)}%`);
   app.style.setProperty('--art-y', `${Number(s.artY ?? 36)}%`);
   app.style.setProperty('--art-scale', String(Number(s.artSize ?? 1)));
-  if (bgEl) bgEl.dataset.blurType = s.blurType || 'gaussian';
+  if (bgEl) bgEl.dataset.blurType = s.blurType || 'frosted';
+  applyVizLook();
+  S.bgDirty = true;
 }
 
 function shiftHue(hex, deg, satMul = 1, lightMul = 1) {
@@ -209,120 +277,323 @@ function shiftHue(hex, deg, satMul = 1, lightMul = 1) {
   return `#${to(r)}${to(g)}${to(b)}`;
 }
 
-/* ── Artwork ───────────────────────────────────────────────── */
+
+let artTone = { dominant: '', vibrant: '', accent: '', text: '' };
 
 const artImg = $('#art-img');
-const artVideo = $('#art-video');
+const artPrev = $('#art-prev');
+const artVideo = $('#viz-video-a');
+const artVideoB = $('#viz-video-b');
 const artGlow = $('#art-glow');
+const artFrameEl = $('.art-frame');
 const bg = $('.bg');
-const bgAnim = $('#bg-anim');
-const bgVideo = $('#bg-video');
 const bgCanvas = $('#bg-canvas');
 const bgx = bgCanvas.getContext('2d', { alpha: false });
-const BG_W = 320;
-const BG_H = 180;
+const BACKDROP_SIZE = { '720p': [320, 180], '1080p': [480, 270], '1440p': [640, 360] };
+let BG_W = 480;
+let BG_H = 270;
 bgCanvas.width = BG_W;
 bgCanvas.height = BG_H;
 
+const viz = new VizCanvas($('#viz-canvas'), {
+  onfirst: () => {
+    if (S.art.vizReady) {
+      bg?.classList.add('viz-live');
+      S.bgDirty = true;
+      S.hudDirty = true;
+    }
+  },
+});
+
+function usageLayers() {
+  return S.settings?.usageMode === 'eco' ? 2 : 3;
+}
+
+function fpsTarget() {
+  return Math.min(120, Math.max(24, Number(S.settings?.fps) || 60));
+}
+
+function applyBackdropSize() {
+  const [w, h] = BACKDROP_SIZE[S.settings?.renderQuality] || BACKDROP_SIZE['1080p'];
+  if (bgCanvas.width === w && bgCanvas.height === h) return;
+  BG_W = w;
+  BG_H = h;
+  bgCanvas.width = w;
+  bgCanvas.height = h;
+  S.bgDirty = true;
+}
+
 function stopVideo(v) {
   if (!v) return;
+  v.onloadeddata = null;
+  v.onerror = null;
   try {
     v.pause();
   } catch (err) {
-    /* ignore */
   }
   v.removeAttribute('src');
-  v.load?.();
+  try {
+    v.load?.();
+  } catch (err) {
+  }
 }
 
-function setArtEl(url, animated = false, mime = '') {
-  const app = $('#app');
-  const frame = document.querySelector('.art-frame');
-  const wrap = document.querySelector('.art-wrap');
-  const isVideo = /^video\//i.test(mime || '');
+function activeViz() {
+  return S.art.vizEl === 'b' ? artVideoB : artVideo;
+}
+
+function otherViz() {
+  return S.art.vizEl === 'b' ? artVideo : artVideoB;
+}
+
+function resetVizEl(v) {
+  v?.classList.remove('is-on');
+  stopVideo(v);
+}
+
+let artTxTimer = 0;
+function playArtTransition(name, ms, hadOld) {
+  if (!artFrameEl) return;
+  artFrameEl.style.setProperty('--tx-ms', `${ms}ms`);
+  artFrameEl.classList.remove(...TRANSITIONS.map((t) => `tx-${t}`), 'tx-run');
+  clearTimeout(artTxTimer);
+  if (name === 'none') {
+    artFrameEl.classList.remove('has-old');
+    artPrev.removeAttribute('src');
+    return;
+  }
+  void artFrameEl.offsetWidth;
+  artFrameEl.classList.add(`tx-${name}`, 'tx-run');
+  artTxTimer = setTimeout(() => {
+    artFrameEl.classList.remove(`tx-${name}`, 'tx-run', 'has-old');
+    artPrev.removeAttribute('src');
+  }, ms + 80);
+  void hadOld;
+}
+
+function clearCover() {
+  clearTimeout(artTxTimer);
+  S.art.url = '';
+  S.art.mime = '';
+  S.art.animated = false;
+  S.art.coverReady = false;
+  artTone = { dominant: '', vibrant: '', accent: '' };
+  artImg.onload = null;
+  artImg.onerror = null;
+  artImg.removeAttribute('src');
+  artPrev.removeAttribute('src');
+  artGlow.removeAttribute('src');
+  artFrameEl?.classList.remove('has-old', 'tx-run', ...TRANSITIONS.map((t) => `tx-${t}`));
+  $('#stage').classList.remove('has-art');
+  bg.classList.remove('art-ready');
+  S.bgDirty = true;
+  S.hudDirty = true;
+}
+
+function setCover(key, url, mime, animated) {
+  if (key) S.art.key = key;
   if (!url) {
-    artImg.removeAttribute('src');
-    artGlow.removeAttribute('src');
-    bgAnim.removeAttribute('src');
-    stopVideo(artVideo);
-    stopVideo(bgVideo);
-    frame?.classList.remove('is-video');
-    wrap?.classList.remove('is-video');
-    S.art.ready = false;
-    S.art.animated = false;
-    $('#stage').classList.remove('has-art');
-    bg.classList.remove('art-ready', 'anim-ready');
-    app.classList.remove('anim-art', 'video-art');
+    clearCover();
     return;
   }
-  if (isVideo) {
-    // Spotify Canvas: the centre card plays the video and the tiny low-res
-    // backdrop canvas samples its frames. No second full-screen video and no
-    // full-screen blur filter, so a Canvas track costs a fraction of the GPU.
-    bgAnim.removeAttribute('src');
-    frame?.classList.add('is-video');
-    wrap?.classList.add('is-video');
-    app.classList.add('video-art');
-    app.classList.remove('anim-art');
-    S.art.animated = true;
-    artVideo.onloadeddata = () => {
-      if (url !== S.art.url) return;
-      artVideo.play?.().catch(() => {});
-      S.art.ready = true;
-      S.bgDirty = true;
-      S.hudDirty = true;
-      $('#stage').classList.add('has-art');
-      bg.classList.add('art-ready');
-      bg.classList.remove('anim-ready');
-      refreshStageState();
-    };
-    artVideo.src = url;
-    return;
-  }
-  frame?.classList.remove('is-video');
-  wrap?.classList.remove('is-video');
-  app.classList.remove('video-art');
-  stopVideo(artVideo);
-  artVideo.onloadeddata = null;
-  bgAnim.onload = () => {
-    if (url !== S.art.url || !S.art.animated) return;
-    bg.classList.add('anim-ready');
-    if (animated) app.classList.add('anim-art');
-    S.bgDirty = true;
-  };
-  if (animated) {
-    bgAnim.src = url;
-    S.art.animated = true;
-  } else {
-    bgAnim.removeAttribute('src');
-    bg.classList.remove('anim-ready');
-    app.classList.remove('anim-art');
-    S.art.animated = false;
+  if (url === S.art.url && S.art.coverReady) return;
+  const oldUrl = S.art.coverReady ? S.art.url : '';
+  S.art.url = url;
+  S.art.mime = mime || '';
+  S.art.animated = !!animated;
+  S.art.coverReady = false;
+  const showPrev = !!oldUrl && oldUrl !== url && !!artFrameEl;
+  if (showPrev) {
+    clearTimeout(artTxTimer);
+    artFrameEl.classList.remove('has-old', 'tx-run', ...TRANSITIONS.map((t) => `tx-${t}`));
+    artPrev.src = oldUrl;
+    void artFrameEl.offsetWidth;
+    artFrameEl.classList.add('has-old');
   }
   artImg.onload = () => {
-    S.art.ready = true;
+    if (url !== S.art.url) return;
+    S.art.coverReady = true;
+    artTone = analyzeArt(artImg) || { dominant: '', vibrant: '', accent: '' };
     S.bgDirty = true;
     S.hudDirty = true;
     $('#stage').classList.add('has-art');
     bg.classList.add('art-ready');
+    playArtTransition(txName(), txMs(), showPrev);
+    updateBackground();
+    refreshPalette();
+  };
+  artImg.onerror = () => {
+    if (url === S.art.url) S.art.coverReady = false;
   };
   artImg.src = url;
-  artGlow.src = url;
+}
+
+function clearViz() {
+  clearTimeout(S.art.vizHold);
+  S.art.vizHold = 0;
+  artVideo?.classList.remove('is-on');
+  artVideoB?.classList.remove('is-on');
+  S.art.vizKey = '';
+  S.art.pendingVizUrl = '';
+  S.art.vizUrl = '';
+  S.art.vizMime = '';
+  S.art.vizReady = false;
+  S.art.vizEl = 'a';
+  viz.clear();
+  bg?.classList.remove('viz-live', 'video-live');
+  S.bgDirty = true;
+  S.hudDirty = true;
+  // Let the clip fade out under the backdrop that fades back in, then drop it.
+  setTimeout(() => {
+    if (!S.art.vizReady) {
+      resetVizEl(artVideo);
+      resetVizEl(artVideoB);
+    }
+  }, 480);
+  refreshStageState();
+}
+
+function syncVideoPlayback() {
+  const shouldPlay = !!S.player?.playing && !document.hidden;
+  const v = activeViz();
+  if (S.art.vizReady && v) {
+    if (shouldPlay) {
+      v.muted = true;
+      if (v.paused) v.play?.().catch(() => {});
+    } else if (!v.paused) {
+      try {
+        v.pause();
+      } catch (err) {
+      }
+    }
+  }
+  S.bgDirty = true;
+}
+
+// Keep the previous clip on screen while the new track's clip check is still
+// on its way (a cover arrives first, the clip answer lands a moment later).
+// If the new track has no Canvas at all, the checked event clears it at once.
+function fadeOldViz(key) {
+  clearTimeout(S.art.vizHold);
+  S.art.vizHold = setTimeout(() => {
+    if (S.art.vizKey && S.art.vizKey !== key && !S.art.pendingVizUrl) clearViz();
+  }, 30000);
+}
+
+// Blur and colour are baked into the 128x72 visualiser canvas (shared/viz.js).
+// The decode-only videos stay 2x2 px: nothing big is ever filtered by CSS.
+function applyVizLook() {
+  viz.configure(S.settings);
+}
+
+window.addEventListener('resize', () => {
+  applyVizLook();
+  S.bgDirty = true;
+});
+
+function setViz(key, mime, url) {
+  if (!key) return;
+  if (!url || !/^video\//i.test(mime || '')) {
+    if (S.art.vizUrl || S.art.pendingVizUrl || S.art.vizReady) clearViz();
+    return;
+  }
+  if (url === S.art.vizUrl && S.art.vizReady) return;
+  if (url === S.art.pendingVizUrl) return;
+  clearTimeout(S.art.vizHold);
+  S.art.vizHold = 0;
+  S.art.pendingVizUrl = url;
+  // Load into the idle element while the current clip keeps playing.
+  const target = S.art.vizReady ? otherViz() : activeViz();
+  target.classList.remove('is-on');
+  target.onloadeddata = null;
+  target.onerror = null;
+  try {
+    target.pause();
+  } catch (err) {
+  }
+  target.onloadeddata = () => {
+    if (S.art.pendingVizUrl !== url) return;
+    target.onloadeddata = null;
+    target.onerror = null;
+    const from = S.art.vizReady && activeViz() !== target ? activeViz() : null;
+    S.art.vizEl = target === artVideoB ? 'b' : 'a';
+    S.art.vizKey = key;
+    S.art.vizUrl = url;
+    S.art.vizMime = mime || '';
+    S.art.vizReady = true;
+    S.art.pendingVizUrl = '';
+    target.muted = true;
+    try {
+      target.currentTime = 0;
+    } catch (err) {
+    }
+    if (from && from !== target) from.after(target);
+    viz.configure(S.settings);
+    viz.attach(target);
+    target.classList.add('is-on');
+    if (S.player?.playing && !document.hidden) target.play?.().catch(() => {});
+    if (viz.hasFrame) bg?.classList.add('viz-live');
+    S.bgDirty = true;
+    S.hudDirty = true;
+    if (from && from !== target) {
+      setTimeout(() => {
+        if (S.art.vizEl !== (from === artVideoB ? 'b' : 'a')) resetVizEl(from);
+      }, 480);
+    }
+    refreshPalette();
+    updateBackground();
+    refreshStageState();
+  };
+  target.onerror = () => {
+    if (S.art.pendingVizUrl !== url) return;
+    // A public CDN that drops its CORS header still plays, just without the
+    // colour grade and the lock screen snapshot.
+    if (target.hasAttribute('crossorigin')) {
+      target.removeAttribute('crossorigin');
+      target.__noCors = true;
+      target.src = url;
+      try {
+        target.load?.();
+      } catch (err) {
+      }
+      return;
+    }
+    S.art.pendingVizUrl = '';
+  };
+  target.__noCors = false;
+  target.crossOrigin = 'anonymous';
+  target.src = url;
+  try {
+    target.load?.();
+  } catch (err) {
+  }
+  refreshStageState();
+}
+
+function syncVizFor(key, a) {
+  // Preview art never owns the backdrop. The live song's clip stays on screen
+  // while the style menu is showing its preview artwork.
+  if (!key || key === 'preview') return;
+  if (a.vizUrl) {
+    setViz(key, a.vizMime || 'video/mp4', a.vizUrl);
+    return;
+  }
+  if (!S.art.vizUrl && !S.art.pendingVizUrl && !S.art.vizReady) return;
+  if (a.vizChecked) {
+    if (S.art.vizKey !== key) clearViz();
+  } else if (S.art.vizKey && S.art.vizKey !== key) {
+    fadeOldViz(key);
+  }
 }
 
 function applyArt(a) {
-  const url = a?.url || '';
-  const key = a?.key || '';
-  const mime = a?.mime || '';
-  if (key === S.art.key && url === S.art.url) {
-    refreshStageState();
-    return;
-  }
-  const isVideo = /^video\//i.test(mime);
-  // Keep the still cover as a poster so the HUD preview has an image for Canvas videos.
-  const image = isVideo ? (S.art.key === key ? S.art.image || '' : '') : url;
-  S.art = { key, url, mime, image, palette: null, ready: false, animated: !!a?.animated && !!url, video: isVideo && !!url };
-  setArtEl(url, S.art.animated, mime);
+  if (!a) return;
+  const key = a.key || '';
+  S.art.pendingKey = '';
+  if (key && key !== S.art.key) S.art.key = key;
+  if (a.url) setCover(key, a.url, a.mime || '', !!a.animated);
+  else if (Object.prototype.hasOwnProperty.call(a, 'url')) setCover(key, '', '', false);
+  syncVizFor(key, a);
   refreshStageState();
   refreshPalette();
   updateBackground();
@@ -330,29 +601,40 @@ function applyArt(a) {
 
 let artReq = 0;
 async function loadArt(trackKey, track) {
-  const req = ++artReq;
   if (!trackKey) {
-    // Nothing playing: the built-in navy sleeve stands in for a song cover.
+    artReq++;
+    S.art.pendingKey = '';
+
     applyArt({ key: 'preview', url: PREVIEW_ART });
     return;
   }
-  S.art.key = trackKey;
+  if (trackKey === S.art.key || trackKey === S.art.pendingKey) return;
+  S.art.pendingKey = trackKey;
+  const req = ++artReq;
   const a = await artworkFor(trackKey, track).catch(() => null);
   if (req !== artReq) return;
-  // No cover for this track: keep the gradient instead of a fake sleeve.
-  applyArt(a && a.url ? { key: trackKey, url: a.url, mime: a.mime || '', animated: !!a.animated } : { key: trackKey, url: '' });
+  if (S.player?.trackKey !== trackKey) return;
+  if (a && (a.url || a.vizUrl)) {
+    applyArt({ ...a, key: trackKey });
+    return;
+  }
+  if (S.art.pendingKey === trackKey) S.art.pendingKey = '';
 }
 
-/// A live Canvas frame when the cover animates as video, else the still cover
-/// (which also covers the preview sleeve).
+
+function videoLive() {
+  const v = activeViz();
+  return !!(S.art.vizReady && v && v.readyState >= 2 && v.videoWidth);
+}
+
 function backdropSource() {
-  if (S.art.video && S.art.ready && artVideo.readyState >= 2 && artVideo.videoWidth) return artVideo;
-  if (!S.art.video && !S.art.animated && S.art.ready && artImg.naturalWidth) return artImg;
+  if (videoLive()) return activeViz();
+  if (S.art.coverReady && artImg.naturalWidth) return artImg;
   return null;
 }
 
 function drawBackdrop(t) {
-  paintBackdrop(bgx, BG_W, BG_H, t, backdropSource());
+  paintBackdrop(bgx, BG_W, BG_H, t, backdropSource(), backdropBlur(S.settings, BG_W / 480), usageLayers());
 }
 
 function hudVideoPlaying() {
@@ -365,7 +647,7 @@ function drawHudViz(t) {
   const cv = $('#hud-viz');
   if (!cv) return;
   if (!hudVizCtx) hudVizCtx = cv.getContext('2d', { alpha: false });
-  paintBackdrop(hudVizCtx, cv.width, cv.height, t, backdropSource());
+  paintBackdrop(hudVizCtx, cv.width, cv.height, t, backdropSource(), backdropBlur(S.settings, cv.width / 480), 2);
 }
 
 function playMotion(el, preset) {
@@ -398,13 +680,12 @@ function playMotion(el, preset) {
   try {
     el.animate(frames, { duration, easing });
   } catch (err) {
-    /* older engines: skip */
+
   }
 }
 
-/* ── Style customisation helpers ───────────────────────────── */
 
-const DEFAULT_STYLE_CFG = { lines: 3, prev: 0.28, cur: 1, next: 0.48, align: 'left' };
+const DEFAULT_STYLE_CFG = { lines: 1, prev: 0.28, cur: 1, next: 0.48, align: 'center' };
 
 function styleCfgFor(id, map = S.settings?.styleConfigs) {
   return { ...DEFAULT_STYLE_CFG, ...((map && map[id]) || {}) };
@@ -429,7 +710,6 @@ function updateStyleCfg(patch) {
   updateSettings({ styleConfigs: all });
 }
 
-/* ── Settings ──────────────────────────────────────────────── */
 
 let settingsSeq = 0;
 
@@ -446,7 +726,7 @@ function updateSettings(patch) {
   applySettings(optimistic);
   invoke('update_settings', { patch })
     .then((next) => {
-      // Ignore responses from older calls so fast drags never jump back to a stale value.
+
       if (next && seq === settingsSeq) applySettings(next);
     })
     .catch((err) => console.error('update_settings failed', err));
@@ -456,17 +736,22 @@ function applySettings(next) {
   if (!next) return;
   const prev = S.settings;
   S.settings = next;
-  $('#app').style.setProperty('--sig-font', fontStackFor(next));
+  applyBackdropSize();
+  S.stats.at = 0;
+  const app = $('#app');
+  app.style.setProperty('--sig-font', fontStackFor(next));
+  app.style.setProperty('--tx-ms', `${txMs()}ms`);
   const cfgNext = JSON.stringify(styleCfgFor(next.previewStyle, next.styleConfigs));
   const cfgPrev = prev ? JSON.stringify(styleCfgFor(prev.previewStyle, prev.styleConfigs)) : '';
   const remount =
-    !prev || next.previewStyle !== S.previewStyleId || prev.font !== next.font || prev.size !== next.size || cfgNext !== cfgPrev;
+    !prev || next.previewStyle !== S.previewStyleId || prev.font !== next.font || prev.size !== next.size || cfgNext !== cfgPrev || (prev.highlightFx || 'sweep') !== (next.highlightFx || 'sweep');
   if (remount) mountPreview();
   refreshStageState();
   refreshPalette();
   updateMeta();
   updateSelectButton();
   updatePinButton();
+  updateServiceDots();
   refreshTiles();
   refreshPanels();
 }
@@ -476,21 +761,50 @@ function avList() {
 }
 
 function previewBase() {
-  return LYRIC_BASE;
+  const w = window.innerWidth || 1040;
+  const h = window.innerHeight || 740;
+  const f = Math.max(0.82, Math.min(1.6, Math.min(h / 740, w / 900)));
+  return `${(parseFloat(LYRIC_BASE) * f).toFixed(2)}px`;
 }
 
-function mountPreview() {
+let lyricsTxTimer = 0;
+
+function playLyricsTransition(name, ms) {
+  const stage = $('#preview-stage');
+  const wrap = $('#lyrics');
+  if (!stage || !wrap) return;
+  wrap.querySelectorAll('.lyrics-ghost').forEach((n) => n.remove());
+  if (name !== 'none' && stage.childElementCount) {
+    const ghost = stage.cloneNode(true);
+    ghost.removeAttribute('id');
+    ghost.classList.add('lyrics-ghost');
+    ghost.classList.remove(...TRANSITIONS.map((t) => `tx-${t}`));
+    ghost.style.setProperty('--tx-ms', `${ms}ms`);
+    wrap.appendChild(ghost);
+    setTimeout(() => ghost.remove(), ms + 80);
+  }
+  stage.style.setProperty('--tx-ms', `${ms}ms`);
+  stage.classList.remove(...TRANSITIONS.map((t) => `tx-${t}`));
+  clearTimeout(lyricsTxTimer);
+  if (name !== 'none') {
+    void stage.offsetWidth;
+    stage.classList.add(`tx-${name}`);
+    lyricsTxTimer = setTimeout(() => stage.classList.remove(...TRANSITIONS.map((t) => `tx-${t}`)), ms + 80);
+  }
+}
+
+function mountPreview(animate = false) {
   if (!S.settings) return;
   const st = avList().find((x) => x.id === S.settings.previewStyle) || avList()[0];
   S.previewStyleId = st.id;
   const stage = $('#preview-stage');
   const base = previewBase();
   const cfg = styleCfgFor(st.id);
-  const key = `${st.id}|${S.lyricsKey || 'preview'}|${S.settings.font}|${S.settings.size}|${base}|${S.settings.matchCover}|${JSON.stringify(cfg)}`;
+  const key = `${st.id}|${S.lyricsKey || 'preview'}|${S.settings.font}|${S.settings.size}|${base}|${S.settings.matchCover}|${S.settings.highlightFx || 'sweep'}|${JSON.stringify(cfg)}`;
+  if (animate) playLyricsTransition(txName(), txMs());
   try {
     S.previewMount?.destroy?.();
   } catch (err) {
-    /* ignore */
   }
   stage.classList.remove(...[...stage.classList].filter((c) => c.startsWith('style-')));
   stage.innerHTML = '';
@@ -506,6 +820,8 @@ function mountPreview() {
     scale: S.settings.size,
     base,
     styleCfg: cfg,
+    highlightFx: S.settings.highlightFx || 'sweep',
+    paletteNow,
     pointer: () => {
       const c = S.player?.cursor;
       if (!c) return null;
@@ -530,40 +846,53 @@ function refreshPalette() {
   const pal = paletteNow();
   const stage = $('#preview-stage');
   const app = $('#app');
-  applyVars(stage, pal, fontStackFor(S.settings), S.settings.size);
+  const fontStack = fontStackFor(S.settings);
+  applyVars(stage, pal, fontStack, S.settings.size);
+  if (S.motionLayer) applyVars(S.motionLayer, pal, fontStack, S.settings.size);
   applyStyleVars(stage, styleCfgFor(S.settings.previewStyle));
+  const ink = inkFor(pal.highlight || '#f1d6a8');
   app.style.setProperty('--lyric', pal.text);
   app.style.setProperty('--hl', pal.highlight);
+  app.style.setProperty('--hl-ink', ink);
   app.style.setProperty('--sub', pal.secondary || '#e6ebf5');
   const root = document.documentElement;
   root.style.setProperty('--lyric', pal.text);
   root.style.setProperty('--hl', pal.highlight);
+  root.style.setProperty('--hl-ink', ink);
   root.style.setProperty('--sub', pal.secondary || '#e6ebf5');
   updateBackground();
   syncHudPreview();
+  refreshTiles();
 }
 
 function updateMeta() {
   const st = styleById(S.settings.previewStyle);
-  $('#meta-cat').textContent = FAMILY_LABELS[st.family] || '';
+  $('#meta-cat').innerHTML = FAMILY_LABELS[st.family] ? `${FAMILY_ICONS[st.family] || ''}<span>${esc(FAMILY_LABELS[st.family])}</span>` : '';
   $('#meta-title').textContent = st.name;
   $('#meta-desc').textContent = st.desc;
-  $('#style-count').textContent = String(avList().length);
+  const countEl = $('#style-count');
+  if (countEl) countEl.textContent = String(avList().length);
 }
 
 function updateSelectButton() {
   const btn = $('#btn-select');
+  if (!btn) return;
   const selected = S.settings.style === S.settings.previewStyle;
   btn.classList.toggle('is-selected', selected);
-  btn.innerHTML = selected ? `${CHECK}<span>Selected</span>` : '<span>Use this style</span>';
+  btn.innerHTML = I_CHECK;
+  const tip = selected ? 'Selected style' : 'Use this style';
+  btn.setAttribute('aria-label', tip);
+  setTip(btn, tip);
 }
 
 function updatePinButton() {
   const pinned = (S.settings.pinned || []).includes(S.settings.previewStyle);
   const btn = $('#btn-pin');
+  if (!btn) return;
   btn.classList.toggle('is-pinned', pinned);
-  btn.innerHTML = pinned ? TACK : TACK_OUTLINE;
+  btn.innerHTML = pinned ? I_PIN : I_PIN_OUTLINE;
   btn.setAttribute('aria-label', pinned ? 'Unpin style' : 'Pin style');
+  setTip(btn, pinned ? 'Unpin style' : 'Pin style');
 }
 
 function cycleStyle(dir) {
@@ -577,39 +906,100 @@ function cycleStyle(dir) {
   setPreview(next.id);
 }
 
-/* ── Player ────────────────────────────────────────────────── */
+
+function setDemoMode(on) {
+  if (S.demoMode === on) return;
+  S.demoMode = on;
+  S.motionLine = -1;
+  if (on) {
+    S.previewAt = performance.now();
+    loadArt('', null);
+  } else {
+    const tk = S.player?.trackKey || '';
+    if (tk) loadArt(tk, S.player.track);
+    else loadArt('', null);
+  }
+  mountPreview(true);
+  refreshPalette();
+  refreshPlayerPanel();
+  syncVideoPlayback();
+}
+
+function syncDemoMode() {
+  const live = !!S.player?.track && !!S.player.playing;
+  const now = performance.now();
+  if (live) {
+    S.everLive = true;
+    S.liveAt = now;
+  }
+  const want = !live && !!S.previewData && (S.demoMode || !S.everLive || now - S.liveAt >= 5000);
+  if (want !== S.demoMode) setDemoMode(want);
+}
 
 function applyPlayer(p) {
   if (!p) return;
+  if ((S.player?.trackKey || '') !== (p.trackKey || '')) {
+    // New song: never keep the last cover's colour while the new art loads.
+    artTone = emptyTone();
+    clearTimeout(S.art.vizHold);
+    S.art.vizHold = 0;
+  }
+  const prevState = S.player?.lyricsState;
   const hadTrack = !!S.player?.track;
   S.player = p;
+  if (!p.track && (S.art.vizReady || S.art.vizUrl || S.art.pendingVizUrl || S.art.vizKey)) clearViz();
   S.playerAt = performance.now();
   S.playerBase = p.positionMs || 0;
-  // A song just ended or was closed: the preview restarts from its first line.
+  if (p.track && p.playing) S.liveAt = S.playerAt;
+
   if (hadTrack && !p.track) S.previewAt = performance.now();
-  const key = lyricsKeyOf(p);
-  if (key !== S.lyricsKey) {
-    S.lyricsKey = key;
-    S.playerLyrics = key ? prepareLyrics(p.lyrics) : null;
-    mountPreview();
+  if (p.spotifyOpen) S.installed.spotify = true;
+  if (p.appleOpen) S.installed.apple = true;
+  if (p.linerOpen) S.installed.liner = true;
+
+  if (p.lyricsState === 'searching') {
+    if (prevState !== 'searching') S.holdT = p.positionMs || 0;
+  } else {
+    S.holdT = 0;
   }
-  const tk = p.trackKey || '';
+  const hasLyrics = (p.lyricsState === 'word' || p.lyricsState === 'line') && !!lyricsKeyOf(p);
+  if (hasLyrics) {
+    const key = lyricsKeyOf(p);
+    if (key !== S.lyricsKey) {
+      S.lyricsKey = key;
+      S.playerLyrics = prepareLyrics(p.lyrics);
+      mountPreview(true);
+    } else {
+      S.playerLyrics = prepareLyrics(p.lyrics);
+    }
+  } else if (!p.track || p.lyricsState === 'none' || p.lyricsState === 'idle') {
+
+
+    if (S.lyricsKey || S.playerLyrics) {
+      S.lyricsKey = '';
+      S.playerLyrics = null;
+      S.motionLine = -1;
+      mountPreview(true);
+    }
+  }
+  const tk = S.demoMode ? '' : p.trackKey || '';
   if (!tk) {
     if (S.art.key !== 'preview') loadArt('', null);
-    refreshPalette();
   } else if (tk !== S.art.key) {
     loadArt(tk, p.track);
-  } else {
-    refreshPalette();
   }
+  refreshPalette();
   refreshStageState();
   updateServiceDots();
   refreshPlayerPanel();
+  syncVideoPlayback();
+  syncDemoMode();
 }
 
 function applyTick(tk) {
   const p = S.player;
   if (!p || !tk || tk.trackKey !== p.trackKey) return;
+  const wasPlaying = !!p.playing;
   p.positionMs = tk.positionMs;
   p.playing = tk.playing;
   if (tk.cursor) p.cursor = tk.cursor;
@@ -619,124 +1009,302 @@ function applyTick(tk) {
   }
   S.playerAt = performance.now();
   S.playerBase = tk.positionMs;
+  if (wasPlaying !== p.playing) {
+    syncVideoPlayback();
+    refreshPlayerPanel();
+  }
+  syncDemoMode();
+}
+
+const PROVIDER_META = {
+  spotify: { name: 'Spotify', icon: SPOTIFY },
+  apple: { name: 'Apple Music', icon: APPLE_MUSIC },
+  liner: { name: 'Liner', icon: LINER },
+};
+const PROVIDER_IDS = ['auto', 'spotify', 'apple', 'liner'];
+
+function isProviderRunning(id) {
+  const p = S.player || {};
+  if (id === 'spotify') return !!p.spotifyOpen || (p.source === 'spotify' && !!p.track);
+  if (id === 'apple') return !!p.appleOpen || (p.source === 'apple' && !!p.track);
+  if (id === 'liner') return !!p.linerOpen || (p.source === 'liner' && !!p.track);
+  return false;
+}
+
+function isProviderInstalled(id) {
+  return !!S.installed?.[id] || isProviderRunning(id);
+}
+
+function chosenProvider() {
+  const v = S.settings?.provider || 'auto';
+  return PROVIDER_IDS.includes(v) ? v : 'auto';
 }
 
 function updateServiceDots() {
   const p = S.player || {};
-  $('#svc-spotify').classList.toggle('on', !!p.spotifyOpen || p.source === 'spotify');
-  $('#svc-apple').classList.toggle('on', !!p.appleOpen || p.source === 'apple');
-  const liner = $('#svc-liner');
-  if (liner) {
-    liner.classList.toggle('on', !!p.linerOpen || p.source === 'liner');
-    liner.classList.toggle('is-source', p.source === 'liner' && !!p.track);
+  const chosen = chosenProvider();
+  for (const id of ['spotify', 'apple', 'liner']) {
+    const el = $(`#svc-${id}`);
+    if (!el) continue;
+    const running = isProviderRunning(id);
+    const installed = isProviderInstalled(id);
+    const picked = chosen === id;
+    el.classList.toggle('installed', installed);
+    el.classList.toggle('on', running);
+    el.classList.toggle('is-source', p.source === id && !!p.track);
+    el.classList.toggle('is-picked', picked);
+    el.setAttribute('aria-pressed', String(picked));
+    const meta = PROVIDER_META[id];
+    const status = running ? 'playing' : picked ? 'default' : installed ? 'not running' : 'not installed';
+    setTip(el, `${meta.name} (${status})`);
   }
-  $('#svc-spotify').classList.toggle('is-source', p.source === 'spotify' && !!p.track);
-  $('#svc-apple').classList.toggle('is-source', p.source === 'apple' && !!p.track);
 }
 
-/* ── Style tiles & filters ─────────────────────────────────── */
+
+let installProvider = '';
+
+function openInstallModal(id) {
+  const meta = PROVIDER_META[id];
+  if (!meta) return;
+  installProvider = id;
+  $('#install-icon').innerHTML = meta.icon;
+  $('#install-title').textContent = `Install ${meta.name}`;
+  $('#install-text').textContent = `Stamped did not find ${meta.name} on this PC. Install it, then check again to configure it as your player.`;
+  $('#install-modal').hidden = false;
+}
+
+function closeInstallModal() {
+  $('#install-modal').hidden = true;
+  installProvider = '';
+}
+
+async function refreshInstalled(silent = false) {
+  let inst = null;
+  try {
+    inst = await invoke('provider_installed');
+  } catch (err) {
+    console.error('provider_installed failed', err);
+  }
+  if (inst) S.installed = { ...S.installed, ...inst };
+  updateServiceDots();
+  refreshPlayerPanel();
+  return inst;
+}
+
+async function checkInstallAgain() {
+  const id = installProvider;
+  if (!id) return;
+  const meta = PROVIDER_META[id];
+  $('#install-note').textContent = 'Checking…';
+  await refreshInstalled();
+  if (isProviderInstalled(id)) {
+    closeInstallModal();
+    updateSettings({ provider: id });
+  } else {
+    $('#install-note').textContent = `Still not found. Install ${meta.name}, open it once, then press Check again.`;
+  }
+}
+
+function onProviderClick(id) {
+  if (!PROVIDER_META[id]) return;
+  if (!isProviderInstalled(id)) {
+    openInstallModal(id);
+    return;
+  }
+  updateSettings({ provider: chosenProvider() === id ? 'auto' : id });
+}
+
 
 function buildFilters() {
   const wrap = $('#style-filters');
+  if (!wrap) return;
   const list = avList();
   const fams = [...new Set(list.map((s) => s.family))];
-  const items = [['all', 'All'], ...fams.map((f) => [f, FAMILY_LABELS[f] || f])];
+  const items = ['all', ...fams];
   if (S.filter !== 'all' && !fams.includes(S.filter)) S.filter = 'all';
   wrap.innerHTML = items
-    .map(([id, label]) => `<button class="filter-chip ${id === S.filter ? 'active' : ''}" data-family="${id}">${esc(label)}</button>`)
+    .map((id) => {
+      const label = id === 'all' ? 'All' : FAMILY_LABELS[id] || id;
+      const active = id === S.filter;
+      return `<button class="pk-tab ${active ? 'active' : ''}" data-family="${id}" type="button" aria-pressed="${active}">${FAMILY_ICONS[id] || I_GRID}<span>${esc(label)}</span></button>`;
+    })
     .join('');
 }
 
-const TILE_BASE = 12.5;
+const TILE_BASE = 10;
 
-/// A moment in the preview song where a line is in full swing, with lines before
-/// and after it for context. Every tile preview is drawn at this frame.
 function tileSample(lyrics) {
   const lines = lyrics?.lines || [];
   if (!lines.length) return 0;
   const idx = Math.min(2, Math.max(0, lines.length - 2));
   const l = lines[idx];
-  return Math.round(l.startMs + (l.endMs - l.startMs) * 0.5);
+  const ws = l.words || [];
+  let at = l.startMs + (l.endMs - l.startMs) * 0.55;
+  for (const w of ws) {
+    if (w.startMs <= at && at <= w.endMs) return Math.round(w.startMs + (w.endMs - w.startMs) * 0.52);
+  }
+  const w = ws[Math.min(ws.length - 1, Math.floor(ws.length * 0.5))];
+  if (w) return Math.round(w.startMs + (w.endMs - w.startMs) * 0.52);
+  return Math.round(at);
+}
+
+function pkArtUrl() {
+  if (S.demoMode || !S.art.coverReady || !S.art.url) return PREVIEW_ART;
+  return S.art.url;
 }
 
 function buildTiles() {
-  const grid = $('#style-grid');
-  grid.innerHTML = '';
+  const list = $('#style-grid');
+  const pinWrap = $('#pk-pinned');
+  if (!list || !pinWrap) return;
+  list.innerHTML = '';
+  pinWrap.innerHTML = '';
   S.tiles = [];
   S.tileHover = null;
-  S.tilesReady = false;
-  S.tileEls.clear();
-  avList().forEach((st) => {
-    const tile = document.createElement('button');
-    tile.className = 'tile';
-    tile.dataset.style = st.id;
-    tile.style.background = st.tile;
-    tile.innerHTML = `<div class="tile-stage"></div><div class="tile-shade"></div><span class="tile-name">${esc(st.name)}</span><span class="tile-pin" hidden>${TACK}</span>`;
-    grid.appendChild(tile);
+  for (const st of avList()) {
+    const card = document.createElement('article');
+    card.className = 'pk-card';
+    card.dataset.style = st.id;
+    card.innerHTML =
+      `<button class="pk-pick" type="button" data-style="${st.id}" aria-label="Preview ${esc(st.name)}" aria-pressed="false">` +
+      `<span class="pk-thumb"><span class="pk-thumb-bg"></span><span class="pk-thumb-stage"></span></span>` +
+      `<span class="pk-meta">` +
+      `<span class="pk-info"><span class="pk-name">${esc(st.name)}</span><span class="pk-family">${FAMILY_ICONS[st.family] || ''}<span>${esc(FAMILY_LABELS[st.family] || '')}</span></span></span>` +
+      `<span class="pk-radio" aria-hidden="true"><span class="pk-radio-dot"></span></span>` +
+      `</span>` +
+      `<span class="pk-desc">${esc(st.desc)}</span>` +
+      `</button>` +
+      `<button class="pk-pin" type="button" data-pin="${st.id}" aria-label="Pin ${esc(st.name)}" data-tip="Pin"><span class="pk-pin-ico"></span></button>`;
     const item = {
       id: st.id,
-      tile,
-      stage: tile.querySelector('.tile-stage'),
+      card,
+      pick: card.querySelector('.pk-pick'),
+      pinBtn: card.querySelector('.pk-pin'),
+      stage: card.querySelector('.pk-thumb-stage'),
       mount: null,
+      mountKey: '',
       sampleT: 0,
       hoverStart: 0,
-      palette: { text: '#f8f2e6', highlight: '#f1d6a8', secondary: '#ffffff' },
     };
-    tile.addEventListener('pointerenter', () => {
+    item.pick.addEventListener('click', () => setPreview(st.id));
+    item.pick.addEventListener('dblclick', () => {
+      setPreview(st.id);
+      updateSettings({ style: st.id });
+      closeSheet();
+    });
+    item.pinBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePin(st.id);
+    });
+    card.addEventListener('pointerenter', () => {
       if (!item.mount) return;
       item.hoverStart = performance.now();
       S.tileHover = item;
     });
-    tile.addEventListener('pointerleave', () => {
+    card.addEventListener('pointerleave', () => {
       if (S.tileHover === item) S.tileHover = null;
       try {
         item.mount?.update?.(item.sampleT);
       } catch (err) {
-        /* ignore */
+        console.error(err);
       }
     });
+    list.appendChild(card);
     S.tiles.push(item);
-    S.tileEls.set(st.id, tile);
-  });
+  }
   refreshTiles();
 }
 
-/// Builds the static style previews the first time the sheet opens. Only the
-/// hovered tile animates, so 24 previews cost the same as one.
+function togglePin(id) {
+  if (!S.settings) return;
+  const list = S.settings.pinned || [];
+  updateSettings({ pinned: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] });
+}
+
+function tileKey(item) {
+  const pal = paletteNow();
+  const fx = S.settings.highlightFx || 'sweep';
+  return [item.id, S.lyricsKey || 'preview', S.demoMode ? 'd' : 'l', S.settings.font, fx, pal.text, pal.highlight, JSON.stringify(styleCfgFor(item.id))].join('|');
+}
+
+function mountTile(item) {
+  const lyrics = previewLyrics();
+  if (!lyrics || !S.settings) return;
+  try {
+    item.mount?.destroy?.();
+  } catch (err) {
+    console.error(err);
+  }
+  try {
+    item.mount = mountStyle(item.id, item.stage, {
+      lyrics,
+      palette: paletteNow(),
+      fontStack: fontStackFor(S.settings),
+      scale: 1,
+      base: `${TILE_BASE}px`,
+      styleCfg: styleCfgFor(item.id),
+      highlightFx: S.settings.highlightFx || 'sweep',
+    });
+    item.mountKey = tileKey(item);
+    item.sampleT = tileSample(lyrics);
+    item.mount?.update?.(item.sampleT);
+  } catch (err) {
+    console.error('tile preview failed', item.id, err);
+  }
+}
+
 function ensureTilePreviews() {
-  if (S.tilesReady || !S.previewData) return;
-  S.tilesReady = true;
-  const sampleT = tileSample(S.previewData);
-  const fontStack = fontStackFor({ font: 'sf-pro' });
+  if (!S.settings || !previewLyrics()) return;
   for (const item of S.tiles) {
-    item.sampleT = sampleT;
-    try {
-      item.mount = mountStyle(item.id, item.stage, {
-        lyrics: S.previewData,
-        palette: item.palette,
-        fontStack,
-        scale: 1,
-        base: `${TILE_BASE}px`,
-      });
-      item.mount?.update?.(sampleT);
-    } catch (err) {
-      console.error('tile preview failed', item.id, err);
-    }
+    if (item.card.hidden) continue;
+    if (!item.mount || item.mountKey !== tileKey(item)) mountTile(item);
   }
 }
 
 function refreshTiles() {
-  if (!S.settings) return;
+  if (!S.settings || !S.tiles.length) return;
   const pinned = S.settings.pinned || [];
-  for (const [id, tile] of S.tileEls) {
-    const st = styleById(id);
-    tile.hidden = S.filter !== 'all' && st.family !== S.filter;
-    tile.querySelector('.tile-pin').hidden = !pinned.includes(id);
-    tile.classList.toggle('is-preview', id === S.settings.previewStyle);
+  const pinWrap = $('#pk-pinned');
+  const list = $('#style-grid');
+  if (!pinWrap || !list) return;
+  const art = pkArtUrl();
+  let pinnedShown = 0;
+  let anyShown = 0;
+  for (const item of S.tiles) {
+    const st = styleById(item.id);
+    const isPinned = pinned.includes(item.id);
+    const match = S.filter === 'all' || st.family === S.filter;
+    const target = isPinned ? pinWrap : list;
+    if (item.card.parentElement !== target) target.appendChild(item.card);
+    item.card.hidden = !match;
+    if (match) anyShown++;
+    item.card.classList.toggle('is-pinned', isPinned);
+    item.card.classList.toggle('is-preview', item.id === S.settings.previewStyle);
+    item.pick.setAttribute('aria-pressed', item.id === S.settings.previewStyle ? 'true' : 'false');
+    item.card.style.setProperty('--pk-art', `url("${art}")`);
+    item.pinBtn.innerHTML = `<span class="pk-pin-ico">${isPinned ? I_PIN : I_PIN_OUTLINE}</span>`;
+    item.pinBtn.classList.toggle('is-on', isPinned);
+    item.pinBtn.setAttribute('aria-label', isPinned ? `Unpin ${st.name}` : `Pin ${st.name}`);
+    item.pinBtn.dataset.tip = isPinned ? 'Unpin' : 'Pin to top';
+    if (isPinned && match) pinnedShown++;
   }
+  const emptyPin = $('#pk-pinned-empty');
+  if (emptyPin) emptyPin.hidden = pinnedShown > 0;
+  const pinLabel = $('#pk-pinned-label');
+  if (pinLabel) pinLabel.hidden = pinnedShown === 0;
+  const emptyAll = $('#pk-empty');
+  if (emptyAll) emptyAll.hidden = anyShown > 0;
+  const nowName = $('#pk-now-name');
+  if (nowName) {
+    const cur = styleById(S.settings.previewStyle);
+    nowName.textContent = cur ? cur.name : String(S.settings.previewStyle || '');
+  }
+  const applyBtn = $('#pk-apply');
+  if (applyBtn) applyBtn.textContent = S.settings.style === S.settings.previewStyle ? 'Current style' : 'Use this style';
+  const sheet = $('#style-sheet');
+  if (sheet && !sheet.hidden) ensureTilePreviews();
 }
 
-/* ── Overlays ──────────────────────────────────────────────── */
 
 function switchHtml(key, on, extra = '') {
   return `<button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${key}" data-toggle="${key}" ${extra}><span></span></button>`;
@@ -763,30 +1331,34 @@ function closeOverlays() {
 
 function openSheet() {
   closeOverlays();
+  buildFilters();
   refreshTiles();
+  const sc = $('#pk-scroll');
+  if (sc) sc.scrollTop = 0;
   $('#style-sheet').hidden = false;
   requestAnimationFrame(() => ensureTilePreviews());
 }
 
 function closeSheet() {
   $('#style-sheet').hidden = true;
+  S.tileHover = null;
 }
 
 function syncOverlays() {
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.panel === S.panel));
-  for (const n of ['text', 'font', 'ambient', 'placement', 'screen', 'aesthetics']) {
+  for (const n of ['text', 'font', 'ambient', 'placement', 'screen', 'aesthetics', 'stats']) {
     const el = $(`#panel-${n}`);
     el.hidden = S.panel !== n;
     if (S.panel === n) renderPanel(n, true);
   }
-  // The placement preview only plays its Canvas video while the panel is open.
+
   if (S.panel !== 'placement') {
     const hv = $('#hud-art-video');
     if (hv && !hv.paused) {
       try {
         hv.pause();
       } catch (err) {
-        /* ignore */
+
       }
     }
   }
@@ -803,6 +1375,7 @@ function renderPanel(kind, force = false) {
   else if (kind === 'placement') renderPlacementPanel();
   else if (kind === 'screen') renderScreenPanel(force);
   else if (kind === 'aesthetics') renderAestheticsPanel(force);
+  else if (kind === 'stats') renderStatsPanel(force);
 }
 
 function refreshPanels() {
@@ -820,6 +1393,7 @@ function renderTextPanel() {
   if (!S.panelKeys.textBuilt) {
     S.panelKeys.textBuilt = true;
     const chips = MOTIONS.map((m) => `<button class="filter-chip" data-motion="${m.id}">${esc(m.name)}</button>`).join('');
+    const fxChips = HIGHLIGHT_FX.map(([id, name]) => `<button class="filter-chip" data-hlfx="${id}">${esc(name)}</button>`).join('');
     const aligns = [
       ['left', 'Left'],
       ['center', 'Center'],
@@ -833,6 +1407,8 @@ function renderTextPanel() {
       `<div class="size-foot"><span class="size-pct"></span><button class="ghost-pill" data-act="reset-size">Reset</button></div>` +
       `<div class="divider"></div>` +
       `<div class="group-label">Line entrance</div><div class="motion-row" data-keep-open>${chips}</div>` +
+      `<div class="divider"></div>` +
+      `<div class="group-label">Highlight effect</div><div class="motion-row" data-keep-open>${fxChips}</div>` +
       `<div class="divider"></div>` +
       `<div class="group-label">Style lines · <span data-style-name></span></div>` +
       `<div class="slider-row"><label>Lines shown</label><input class="slider" data-style-range="lines" type="range" min="1" max="7" step="1" aria-label="Lines shown"><span class="slider-val" data-style-val="lines"></span></div>` +
@@ -849,6 +1425,10 @@ function renderTextPanel() {
   el.querySelector('.size-pct').textContent = `${pct}%`;
   for (const chip of el.querySelectorAll('[data-motion]')) {
     chip.classList.toggle('active', chip.dataset.motion === motion);
+  }
+  const hlFx = S.settings.highlightFx || 'sweep';
+  for (const chip of el.querySelectorAll('[data-hlfx]')) {
+    chip.classList.toggle('active', chip.dataset.hlfx === hlFx);
   }
   el.querySelector('[data-style-name]').textContent = stName;
   const values = { lines: [cfg.lines, 1, 7, String(cfg.lines)], prev: [Math.round(cfg.prev * 100), 0, 100, `${Math.round(cfg.prev * 100)}%`], cur: [Math.round(cfg.cur * 100), 0, 100, `${Math.round(cfg.cur * 100)}%`], next: [Math.round(cfg.next * 100), 0, 100, `${Math.round(cfg.next * 100)}%`] };
@@ -878,7 +1458,7 @@ function renderFontPanel(force) {
   const custom = S.customFonts
     .map(
       (f) =>
-        `<div class="font-item"><button class="font-row ${f.id === fontKey ? 'active' : ''}" data-font="${f.id}" style='font-family: ${f.stack}'><span>${esc(f.name)}</span>${f.id === fontKey ? CHECK : ''}</button><button class="font-del" data-font-del="${f.id}" aria-label="Remove ${esc(f.name)}" title="Remove font">&times;</button></div>`,
+        `<div class="font-item"><button class="font-row ${f.id === fontKey ? 'active' : ''}" data-font="${f.id}" style='font-family: ${f.stack}'><span>${esc(f.name)}</span>${f.id === fontKey ? CHECK : ''}</button><button class="font-del" data-font-del="${f.id}" aria-label="Remove ${esc(f.name)}" data-tip="Remove font">&times;</button></div>`,
     )
     .join('');
   const noteClass = S.fontNoteErr ? 'font-note err' : 'font-note';
@@ -1051,7 +1631,7 @@ function updateAmbientPanel(el) {
   }
   const colors = el.querySelector('#amb-colors');
   if (colors) colors.classList.toggle('is-off', !s.ambientOverride);
-  // Live colours: the album palette when following the cover, else the picked ones.
+
   const pal = paletteNow();
   const cover = S.player?.coverPalette;
   const album1 = pal.highlight || '#f1d6a8';
@@ -1105,15 +1685,13 @@ function syncScreenControls(el) {
   }
 }
 
-/* ── HUD placement preview (Placements tab) ────────────────── */
 
 function hudArtSrc() {
-  if (!S.art || !S.art.key) return PREVIEW_ART;
-  if (S.art.video) return S.art.image || '';
-  return S.art.url || PREVIEW_ART;
+
+  return S.art?.url || PREVIEW_ART;
 }
 
-/// Keeps the drag-in preview in sync with the settings, art and palette.
+
 function syncHudPreview(el = $('#panel-placement')) {
   const s = S.settings || {};
   const stage = el?.querySelector('#hud-stage');
@@ -1131,30 +1709,9 @@ function syncHudPreview(el = $('#panel-placement')) {
   const pal = paletteNow();
   stage.style.setProperty('--hud-hl-c', pal.highlight || '#f1d6a8');
   stage.style.setProperty('--hud-font', fontStackFor(s));
-  // Album art: the animated Canvas video when there is one, else the still cover.
+
   const artBox = el.querySelector('#hud-art');
-  const isVid = !!S.art.video && !!S.art.url;
-  artBox?.classList.toggle('is-video', isVid);
-  const vid = el.querySelector('#hud-art-video');
-  if (vid) {
-    if (isVid) {
-      if (vid.dataset.src !== S.art.url) {
-        vid.dataset.src = S.art.url;
-        vid.src = S.art.url;
-      }
-      vid.muted = true;
-      if (vid.paused) vid.play?.().catch(() => {});
-    } else if (vid.dataset.src) {
-      try {
-        vid.pause();
-      } catch (err) {
-        /* ignore */
-      }
-      vid.removeAttribute('src');
-      vid.dataset.src = '';
-      vid.load?.();
-    }
-  }
+  artBox?.classList.remove('is-video');
   const src = hudArtSrc();
   if (S.hudSrc !== src) {
     S.hudSrc = src;
@@ -1181,6 +1738,7 @@ function syncHudPreview(el = $('#panel-placement')) {
   }
   const ranges = {
     blurStrength: [Math.round(Number(s.blurStrength ?? 60)), 0, 100, `${Math.round(Number(s.blurStrength ?? 60))}%`],
+    transitionMs: [Math.round(Number(s.transitionMs ?? 900)), 200, 2400, `${(Math.round(Number(s.transitionMs ?? 900)) / 1000).toFixed(2)}s`],
   };
   for (const input of el.querySelectorAll('[data-placement-range]')) {
     const k = input.dataset.placementRange;
@@ -1193,6 +1751,10 @@ function syncHudPreview(el = $('#panel-placement')) {
   const type = s.blurType || 'gaussian';
   for (const chip of el.querySelectorAll('[data-blur-type]')) {
     chip.classList.toggle('active', chip.dataset.blurType === type);
+  }
+  const tx = txName();
+  for (const chip of el.querySelectorAll('[data-transition]')) {
+    chip.classList.toggle('active', chip.dataset.transition === tx);
   }
   const clockSwitch = el.querySelector('[data-toggle="showClock"]');
   if (clockSwitch) {
@@ -1221,20 +1783,21 @@ function renderPlacementPanel() {
     ]
       .map(([id, name]) => `<button class="filter-chip" data-blur-type="${id}">${name}</button>`)
       .join('');
+    const txChips = TRANSITION_CHIPS.map(([id, name]) => `<button class="filter-chip" data-transition="${id}">${name}</button>`).join('');
     el.innerHTML = `
       <div class="group-label panel-first">HUD layout</div>
       <div class="hud-stage" id="hud-stage" data-keep-open>
         <div class="hud-bg"><canvas id="hud-viz" width="160" height="90"></canvas></div>
         <div class="hud-shade"></div>
-        <div class="hud-clock" id="hud-clock" data-hud-drag="clock" title="Drag to move the clock"></div>
-        <div class="hud-art" id="hud-art" data-hud-drag="art" title="Drag to move the album art">
+        <div class="hud-clock" id="hud-clock" data-hud-drag="clock" data-tip="Drag to move the clock"></div>
+        <div class="hud-art" id="hud-art" data-hud-drag="art" data-tip="Drag to move the album art">
           <img id="hud-art-img" alt="" draggable="false">
           <video id="hud-art-video" muted loop playsinline></video>
           <span class="hud-ring"></span>
-          <span class="hud-handle" id="hud-handle" data-hud-drag="size" title="Drag to resize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 15.5l7-7M8.6 9.6v.1M15.4 14.4v.1"/></svg></span>
+          <span class="hud-handle" id="hud-handle" data-hud-drag="size" data-tip="Drag to resize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 15.5l7-7M8.6 9.6v.1M15.4 14.4v.1"/></svg></span>
         </div>
-        <div class="hud-lyric" id="hud-lyric" data-hud-drag="lyric" title="Drag to move the lyrics"></div>
-        <div class="hud-mark" id="hud-mark" data-hud-drag="mark" title="Drag to move the watermark">
+        <div class="hud-lyric" id="hud-lyric" data-hud-drag="lyric" data-tip="Drag to move the lyrics"></div>
+        <div class="hud-mark" id="hud-mark" data-hud-drag="mark" data-tip="Drag to move the watermark">
           <svg viewBox="0 0 32 32" fill="none"><rect x="2.5" y="2.5" width="27" height="27" rx="9" stroke="currentColor" stroke-width="2.2"/><path d="M10.4 11.2c1.3-.9 3-1.4 5-1.4 3.2 0 5.6 1.5 5.9 4.4.2 2.4-1.3 3.7-3.6 4.2l-3.1.7c-.9.2-1.4.5-1.4 1 0 .7.7 1.1 1.9 1.1 1.5 0 2.8-.5 3.9-1.5l1.6 2.1c-1.6 1.4-3.6 2.1-5.9 2.1-3.4 0-5.8-1.6-6-4.4-.2-2.4 1.3-3.7 3.7-4.2l3.1-.7c.9-.2 1.3-.5 1.3-1 0-.6-.6-1-1.7-1-1.2 0-2.3.4-3.2 1.1z" fill="currentColor"/></svg>
           <span>Stamped</span>
         </div>
@@ -1244,10 +1807,121 @@ function renderPlacementPanel() {
       <div class="group-label">Backdrop blur</div>
       <div class="motion-row" data-keep-open>${blurTypes}</div>
       <div class="slider-row"><label>Blur strength</label><input class="slider" data-placement-range="blurStrength" type="range" min="0" max="100" step="1" aria-label="Blur strength"><span class="slider-val" data-placement-val="blurStrength"></span></div>
+      <div class="group-label">Song change transition</div>
+      <div class="motion-row" data-keep-open>${txChips}</div>
+      <div class="slider-row"><label>Transition speed</label><input class="slider" data-placement-range="transitionMs" type="range" min="200" max="2400" step="50" aria-label="Transition speed"><span class="slider-val" data-placement-val="transitionMs"></span></div>
+      <p class="panel-note">Applies to the album cover and lyrics when the song changes.</p>
       <div class="aes-foot"><button class="ghost-pill" data-act="reset-placement">Reset layout</button></div>
     `;
   }
   syncPlacementControls(el);
+}
+
+const FPS_CHIPS = [[30, '30'], [60, '60'], [120, '120']];
+const QUALITY_CHIPS = [['720p', '720p'], ['1080p', '1080p'], ['1440p', '1440p']];
+const USAGE_CHIPS = [['eco', 'Low usage'], ['balanced', 'Balanced'], ['ultra', 'Ultra']];
+
+function renderStatsPanel(force = false) {
+  const el = $('#panel-stats');
+  if (!el) return;
+  if (!S.panelKeys.statsBuilt) {
+    S.panelKeys.statsBuilt = true;
+    const chips = (attr, list) => list.map(([id, name]) => `<button class="filter-chip" ${attr}="${id}">${name}</button>`).join('');
+    el.innerHTML = `
+      <div class="group-label panel-first">Live usage</div>
+      <div class="stats-grid" data-keep-open>
+        <div class="stat-card"><span class="stat-num" data-stat="fps">–</span><span class="stat-label">FPS</span></div>
+        <div class="stat-card"><span class="stat-num" data-stat="frame">–</span><span class="stat-label">Frame ms</span></div>
+        <div class="stat-card"><span class="stat-num" data-stat="gpu">–</span><span class="stat-label">GPU load</span></div>
+        <div class="stat-card"><span class="stat-num" data-stat="draws">–</span><span class="stat-label">Draws/s</span></div>
+        <div class="stat-card"><span class="stat-num" data-stat="cpu">–</span><span class="stat-label">CPU</span></div>
+        <div class="stat-card"><span class="stat-num" data-stat="ram">–</span><span class="stat-label">RAM</span></div>
+      </div>
+      <div class="group-label">Frame rate</div>
+      <div class="motion-row" data-keep-open>${chips('data-fps', FPS_CHIPS)}</div>
+      <div class="slider-row"><label>FPS limit</label><input class="slider" data-stats-range="fps" type="range" min="24" max="120" step="1" aria-label="FPS limit"><span class="slider-val" data-stats-val="fps"></span></div>
+      <div class="group-label">Render quality</div>
+      <div class="motion-row" data-keep-open>${chips('data-quality', QUALITY_CHIPS)}</div>
+      <div class="group-label">Usage mode</div>
+      <div class="motion-row" data-keep-open>${chips('data-usage', USAGE_CHIPS)}</div>
+      <p class="panel-note">Low usage draws 2 backdrop layers and skips extra backdrop redraws. Render quality sets the wallpaper and backdrop resolution. Frame rate is the animation target.</p>
+    `;
+  }
+  syncStatsControls(el);
+  S.stats.at = 0;
+  updateStatsTiles();
+  void force;
+}
+
+function syncStatsControls(el) {
+  const s = S.settings || {};
+  const fps = Math.round(Number(s.fps) || 60);
+  for (const c of el.querySelectorAll('[data-fps]')) c.classList.toggle('active', Number(c.dataset.fps) === fps);
+  for (const c of el.querySelectorAll('[data-quality]')) c.classList.toggle('active', c.dataset.quality === (s.renderQuality || '1080p'));
+  for (const c of el.querySelectorAll('[data-usage]')) c.classList.toggle('active', c.dataset.usage === (s.usageMode || 'eco'));
+  const r = el.querySelector('[data-stats-range="fps"]');
+  if (r) {
+    r.value = String(fps);
+    r.style.setProperty('--fill', `${((fps - 24) / 96) * 100}%`);
+    const v = el.querySelector('[data-stats-val="fps"]');
+    if (v) v.textContent = `${fps} fps`;
+  }
+}
+
+function updateStatsTiles() {
+  const el = $('#panel-stats');
+  if (!el) return;
+  const st = S.stats;
+  const set = (k, text) => {
+    const n = el.querySelector(`[data-stat="${k}"]`);
+    if (n) n.textContent = text;
+  };
+  set('fps', st.fps ? `${Math.round(st.fps)}` : '–');
+  set('frame', st.frameMs ? st.frameMs.toFixed(1) : '–');
+  set('gpu', st.fps ? `${Math.min(100, Math.round(st.gpu))}%` : '–');
+  set('draws', st.fps ? `${Math.round(st.drawsSec)}` : '–');
+  set('cpu', st.cpu ? `${st.cpu.toFixed(1)}%` : '–');
+  set('ram', st.ram ? `${Math.round(st.ram)} MB` : '–');
+}
+
+function measureStats(now) {
+  const st = S.stats;
+  if (S.panel !== 'stats') return;
+  if (!st.at) {
+    st.at = now;
+    st.frames = 0;
+    st.draws = 0;
+    st.work = 0;
+    return;
+  }
+  const dt = now - st.at;
+  if (dt < 250) return;
+  const fpsNow = (st.frames * 1000) / dt;
+  st.fps = fpsNow;
+  st.frameMs = fpsNow > 0 ? 1000 / fpsNow : 0;
+  const budget = st.frames * (1000 / fpsTarget());
+  st.gpu = budget > 0 ? Math.min(100, (st.work / budget) * 100) : 0;
+  st.drawsSec = (st.draws * 1000) / dt;
+  st.at = now;
+  st.frames = 0;
+  st.draws = 0;
+  st.work = 0;
+  if (now - st.lastPoll > 900 && !st.polling) {
+    st.lastPoll = now;
+    st.polling = true;
+    invoke('perf_stats')
+      .then((r) => {
+        if (r) {
+          st.cpu = Number(r.cpu) || 0;
+          st.ram = Number(r.ramMb) || 0;
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        st.polling = false;
+      });
+  }
+  updateStatsTiles();
 }
 
 function renderScreenPanel(force) {
@@ -1325,40 +1999,38 @@ function renderPlayerPanel(force = false) {
   const el = $('#pop-player');
   if (el.hidden && !force) return;
   const p = S.player || {};
-  const src =
-    p.source === 'apple' || p.source === 'liner'
-      ? p.source
-      : p.linerOpen && !p.spotifyOpen && !p.appleOpen
-        ? 'liner'
-        : p.appleOpen && !p.spotifyOpen
-          ? 'apple'
-          : 'spotify';
-  const name = src === 'apple' ? 'Apple Music' : src === 'liner' ? 'Liner' : 'Spotify';
-  const open = src === 'apple' ? !!p.appleOpen : src === 'liner' ? !!p.linerOpen || p.source === 'liner' : !!p.spotifyOpen;
-  const icon = src === 'apple' ? APPLE_MUSIC : src === 'liner' ? LINER : SPOTIFY;
+  const chosen = chosenProvider();
+  const activeSrc = p.source === 'apple' || p.source === 'liner' || p.source === 'spotify' ? p.source : '';
+
+  const shownSrc = chosen !== 'auto' ? chosen : activeSrc;
+  const meta = shownSrc ? PROVIDER_META[shownSrc] : null;
+  const name = meta ? meta.name : 'Auto';
+  const open = shownSrc ? isProviderRunning(shownSrc) : !!(p.spotifyOpen || p.appleOpen || p.linerOpen);
+  const icon = meta ? meta.icon : d2Icon('music-note-2-bold-duotone');
   const track = p.track;
   const lyr = p.lyricsState || 'idle';
   const shift = Number(p.shiftSecs) || 0;
   const customSync = !!S.settings?.customSyncEnabled;
   const preview = previewing();
-  const key = JSON.stringify([S.platform, src, open, p.playing, track?.title, track?.artist, lyr, shift, customSync, preview]);
+  const instKey = ['spotify', 'apple', 'liner'].map((id) => (isProviderInstalled(id) ? 1 : 0)).join('');
+  const key = JSON.stringify([S.platform, chosen, shownSrc, open, p.playing, track?.title, track?.artist, lyr, shift, customSync, preview, instKey]);
   if (!force && key === S.playerPanelKey) return;
   S.playerPanelKey = key;
 
   const checks = [];
   if (track) {
-    checks.push(checkRow(open, `${name} is open`));
-    if (S.platform === 'macos') checks.push(checkRow(open, "Stamped can read what's playing"));
+    if (shownSrc) checks.push(checkRow(isProviderRunning(shownSrc) || track.source === shownSrc, `${name} is open`));
+    if (S.platform === 'macos' && shownSrc) checks.push(checkRow(open || !!track, "Stamped can read what's playing"));
     checks.push(checkRow(true, `Playing “${track.title}”`, track.artist));
     if (lyr === 'word') checks.push(checkRow(true, 'Lyrics found, timed by word'));
     else if (lyr === 'line') checks.push(checkRow(true, 'Lyrics found, timed line by line'));
     else if (lyr === 'searching') checks.push(checkRow(false, 'Looking for lyrics…', '', true));
     else checks.push(checkRow(false, 'No synced lyrics for this song', 'The words still show line by line on their own timing.'));
   } else {
-    checks.push(checkRow(open, `${name} is open`));
-    if (S.platform === 'macos') checks.push(checkRow(open, "Stamped can read what's playing"));
+    if (shownSrc) checks.push(checkRow(isProviderRunning(shownSrc), `${name} is open`));
+    if (S.platform === 'macos' && shownSrc) checks.push(checkRow(open, "Stamped can read what's playing"));
     checks.push(checkRow(false, 'Nothing playing right now'));
-    if (preview) checks.push(checkRow(true, 'Style preview', 'Playing the sample song “Blue Hour” so every style can be tried.'));
+    if (preview) checks.push(checkRow(true, 'Style preview', 'Playing the sample song “The One That Got Away” so every style can be tried.'));
   }
 
   let statusText = 'Not open';
@@ -1366,21 +2038,38 @@ function renderPlayerPanel(force = false) {
   if (track && (lyr === 'word' || lyr === 'line')) {
     statusText = 'Synced';
     statusOn = true;
+  } else if (track && lyr === 'searching') {
+    statusText = 'Looking for lyrics';
   } else if (preview) {
     statusText = 'Preview';
     statusOn = true;
+  } else if (track) {
+    statusText = 'No lyrics yet';
+  } else if (chosen !== 'auto' && !isProviderInstalled(chosen)) {
+    statusText = 'Not installed';
   } else if (open) {
-    statusText = track ? 'No lyrics yet' : 'Waiting for music';
-    statusOn = !!track;
+    statusText = 'Waiting for music';
   }
+
+  const provButtons = PROVIDER_IDS.map((id) => {
+    const m = id === 'auto' ? null : PROVIDER_META[id];
+    const inst = id === 'auto' || isProviderInstalled(id);
+    const label = m ? m.name : 'Auto';
+    const ic = m ? m.icon : d2Icon('music-note-2-bold-duotone');
+    const tip = id === 'auto' ? 'Auto (use whichever player is playing)' : inst ? `${label} (use this player)` : `${label} (not installed)`;
+    return `<button class="pp-prov ${chosen === id ? 'active' : ''} ${inst ? '' : 'missing'}" data-provider-pick="${id}" type="button" data-tip="${esc(tip)}">${ic}<span>${label}</span></button>`;
+  }).join('');
 
   const abs = Math.abs(shift).toFixed(1);
   const shiftLabel = shift === 0 ? 'Lyrics on their own timing' : `Lyrics ${abs} s ${shift > 0 ? 'ahead' : 'behind'}`;
   el.innerHTML = `
     <div class="pp-head">
-      <div class="pp-icon ${src}">${icon}</div>
+      <div class="pp-icon ${shownSrc || 'auto'}">${icon}</div>
       <div><div class="pp-name">${name}</div><div class="pp-status"><span class="dot-status ${statusOn ? 'on' : ''}"></span>${statusText}</div></div>
     </div>
+    <div class="group-label pp-prov-label">Player</div>
+    <div class="pp-prov-row">${provButtons}</div>
+    <p class="pp-prov-note">${chosen === 'auto' ? 'Follows whichever player is playing.' : `Uses ${PROVIDER_META[chosen].name}. Click it again for Auto.`}</p>
     <div class="pp-checks">${checks.join('')}</div>
     <div class="nudge-card">
       <div class="nudge-row">
@@ -1405,24 +2094,54 @@ function refreshPlayerPanel() {
   if (S.popover === 'player') renderPlayerPanel();
 }
 
-/* ── Events ────────────────────────────────────────────────── */
 
 function wireUi() {
+
+  const tabIcons = {
+    ambient: I_SUN,
+    text: I_TEXT,
+    font: I_FONT,
+    aesthetics: I_DROP,
+    placement: I_MOVE,
+    screen: I_MONITOR,
+    stats: I_STATS,
+  };
+  for (const tab of $$('.tab')) tab.innerHTML = tabIcons[tab.dataset.panel] || '';
+  const prevBtn = $('#prev-style');
+  if (prevBtn) prevBtn.innerHTML = I_LEFT;
+  const nextBtn = $('#next-style');
+  if (nextBtn) nextBtn.innerHTML = I_RIGHT;
+  const sheetBtn = $('#sheet-close');
+  if (sheetBtn) sheetBtn.innerHTML = I_CLOSE;
+
+  for (const btn of $$('.svc[data-provider]')) {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onProviderClick(btn.dataset.provider);
+    });
+  }
+  $('#install-cancel').addEventListener('click', () => closeInstallModal());
+  $('#install-scrim').addEventListener('click', () => closeInstallModal());
+  $('#install-download').addEventListener('click', () => {
+    if (!installProvider) return;
+    const meta = PROVIDER_META[installProvider];
+    invoke('open_provider_install', { provider: installProvider }).catch(console.error);
+    $('#install-note').textContent = `Opened the ${meta.name} download page in your browser. Install it, open it once, then press Check again.`;
+  });
+  $('#install-check').addEventListener('click', () => {
+    checkInstallAgain().catch(console.error);
+  });
   $('#btn-close').addEventListener('click', () => invoke('win_hide'));
   $('#btn-min').addEventListener('click', () => invoke('win_minimize'));
   $('#btn-max').addEventListener('click', () => invoke('win_toggle_maximize'));
-  $('#topbar').addEventListener('dblclick', (e) => {
-    if (!e.target.closest('button')) invoke('win_toggle_maximize');
-  });
-  $('#stage').addEventListener('dblclick', (e) => {
-    if (!e.target.closest('button')) invoke('win_toggle_maximize');
-  });
-
   $('#tabs').addEventListener('click', (e) => {
     const tab = e.target.closest('.tab');
     if (tab) setPanel(tab.dataset.panel);
   });
-  $('#player-pill').addEventListener('click', () => setPopover('player'));
+  $('#player-pill').addEventListener('click', (e) => {
+    if (e.target.closest('.svc')) return;
+    setPopover('player');
+  });
   $('#btn-discord').addEventListener('click', () => setPopover('player'));
 
   $('#prev-style').addEventListener('click', () => cycleStyle(-1));
@@ -1437,21 +2156,22 @@ function wireUi() {
   });
 
   $('#btn-styles').addEventListener('click', () => openSheet());
+  const applyBtn = $('#pk-apply');
+  if (applyBtn) {
+    applyBtn.addEventListener('click', () => {
+      if (S.settings.style !== S.settings.previewStyle) updateSettings({ style: S.settings.previewStyle });
+      closeSheet();
+    });
+  }
   $('#sheet-close').addEventListener('click', () => closeSheet());
   $('#sheet-scrim').addEventListener('click', () => closeSheet());
 
   $('#style-filters').addEventListener('click', (e) => {
-    const chip = e.target.closest('.filter-chip');
+    const chip = e.target.closest('.pk-tab');
     if (!chip) return;
     S.filter = chip.dataset.family;
     buildFilters();
     refreshTiles();
-  });
-  $('#style-grid').addEventListener('click', (e) => {
-    const tile = e.target.closest('.tile');
-    if (!tile) return;
-    setPreview(tile.dataset.style);
-    closeSheet();
   });
 
   $('#panel-text').addEventListener('input', (e) => {
@@ -1465,6 +2185,11 @@ function wireUi() {
     if (e.target.matches('.slider')) updateSettings({ size: Number(e.target.value) / 100 });
   });
   $('#panel-text').addEventListener('click', (e) => {
+    const fx = e.target.closest('[data-hlfx]');
+    if (fx) {
+      updateSettings({ highlightFx: fx.dataset.hlfx });
+      return;
+    }
     const chip = e.target.closest('[data-motion]');
     if (chip) {
       updateSettings({ textMotion: chip.dataset.motion });
@@ -1558,8 +2283,13 @@ function wireUi() {
       updateSettings({ blurType: blur.dataset.blurType });
       return;
     }
+    const tx = e.target.closest('[data-transition]');
+    if (tx) {
+      updateSettings({ transition: tx.dataset.transition });
+      return;
+    }
     if (e.target.closest('[data-act="reset-placement"]')) {
-      updateSettings({ clockX: 50, clockY: 5, showClock: true, artX: 50, artY: 36, artSize: 1, lyricX: 50, lyricY: 60.5, markX: 92, markY: 5, blurStrength: 60, blurType: 'gaussian' });
+      updateSettings({ clockX: 50, clockY: 5, showClock: true, artX: 50, artY: 36, artSize: 1, lyricX: 50, lyricY: 60.5, markX: 92, markY: 5, blurStrength: 60, blurType: 'frosted', transition: 'smooth', transitionMs: 900 });
       return;
     }
     if (e.target.closest('[data-toggle="showClock"]')) {
@@ -1587,7 +2317,39 @@ function wireUi() {
     if (k) updateSettings({ [k]: e.target.value });
   });
 
+  $('#panel-stats').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-fps]');
+    if (f) {
+      updateSettings({ fps: Number(f.dataset.fps) });
+      return;
+    }
+    const q = e.target.closest('[data-quality]');
+    if (q) {
+      updateSettings({ renderQuality: q.dataset.quality });
+      return;
+    }
+    const u = e.target.closest('[data-usage]');
+    if (u) {
+      updateSettings({ usageMode: u.dataset.usage });
+      return;
+    }
+  });
+  $('#panel-stats').addEventListener('input', (e) => {
+    const r = e.target.closest('[data-stats-range="fps"]');
+    if (r) updateSettings({ fps: Number(r.value) });
+  });
+
   $('#pop-player').addEventListener('click', (e) => {
+    const pick = e.target.closest('[data-provider-pick]');
+    if (pick) {
+      const id = pick.dataset.providerPick;
+      if (id !== 'auto' && !isProviderInstalled(id)) {
+        openInstallModal(id);
+        return;
+      }
+      updateSettings({ provider: id });
+      return;
+    }
     const sw = e.target.closest('[data-toggle="customSyncEnabled"]');
     if (sw) {
       updateSettings({ customSyncEnabled: !S.settings.customSyncEnabled });
@@ -1606,7 +2368,7 @@ function wireUi() {
     'pointerdown',
     (e) => {
       if (!S.panel && !S.popover) return;
-      if (e.target.closest('[data-keep-open], .tab, #player-pill, #btn-discord')) return;
+      if (e.target.closest('[data-keep-open], .tab, #player-pill, #btn-discord, #install-modal')) return;
       closeOverlays();
     },
     true,
@@ -1615,23 +2377,31 @@ function wireUi() {
   window.addEventListener('focus', () => {
     S.focused = true;
     syncAway();
+    syncVideoPlayback();
+    S.bgDirty = true;
     if (slowMode) scheduleFrame(0);
   });
   window.addEventListener('blur', () => {
     S.focused = false;
     syncAway();
+    syncVideoPlayback();
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       lastBg = 0;
+      lastRender = 0;
+      syncVideoPlayback();
       scheduleFrame(0);
+    } else {
+      syncVideoPlayback();
     }
   });
 
   window.addEventListener('keydown', (e) => {
     if (e.target.matches('input, textarea')) return;
     if (e.key === 'Escape') {
-      if (!$('#style-sheet').hidden) closeSheet();
+      if (!$('#install-modal').hidden) closeInstallModal();
+      else if (!$('#style-sheet').hidden) closeSheet();
       else closeOverlays();
     } else if (e.key === 'ArrowLeft') {
       cycleStyle(-1);
@@ -1649,11 +2419,11 @@ function wireUi() {
   });
 }
 
-/* ── Frame loop ────────────────────────────────────────────── */
 
 let lastBg = 0;
 let lastHudViz = 0;
 let lastTick = 0;
+let lastRender = 0;
 let lastFocusCheck = 0;
 let uiFrame = 0;
 let rafId = 0;
@@ -1678,42 +2448,39 @@ function frame(now) {
     scheduleFrame(600);
     return;
   }
-  uiFrame++;
-  // Focus events are not always delivered (for example a window that never
-  // took the foreground at launch), so re-check focus twice a second.
   if (now - lastFocusCheck > 500) {
     lastFocusCheck = now;
     const f = document.hasFocus();
     if (f !== S.focused) {
       S.focused = f;
       syncAway();
+      syncVideoPlayback();
+      S.bgDirty = true;
       if (f && slowMode) scheduleFrame(0);
     }
   }
-  // Real music animates at full rate while visible. The sample preview only
-  // runs at full rate while the window has focus; when it sits unfocused in
-  // the background it drops to a slow cadence so CPU and GPU stay near zero.
+  syncDemoMode();
   const live = !!S.player?.track && S.player.playing;
   const full = S.focused || live;
-  slowMode = !full;
-  // Real playback animates at 60 fps. The sample preview is a style demo, so
-  // 30 fps is plenty and halves its CPU and GPU cost while you look at it.
-  if (full && !live && now - lastTick < 28) {
+  const gap = 1000 / fpsTarget();
+  if (full && lastRender && now - lastRender < gap - 1.5) {
     scheduleFrame(0);
     return;
   }
+  const workStart = performance.now();
+  lastRender = now;
+  slowMode = !full;
+  uiFrame++;
   lastTick = now;
-  // While unfocused in preview, nothing animates: the backdrop only redraws
-  // when the state actually changes, so an idle app costs almost no GPU.
-  // A Canvas video samples frames at ~8 fps; a still cover drifts at ~5 fps.
-  const vidBg = S.art.video && S.art.ready && artVideo.readyState >= 2 && artVideo.videoWidth > 0;
-  if (S.bgDirty || (full && (!S.art.animated || vidBg) && now - lastBg > (vidBg ? 120 : 180))) {
-    lastBg = now;
+  if (full || S.bgDirty) {
+    if (!videoLive() && (!lastBg || now - lastBg >= 66 || S.bgDirty)) {
+      lastBg = now;
+      drawBackdrop(now / 1000);
+      S.stats.draws++;
+    }
     S.bgDirty = false;
-    drawBackdrop(now / 1000);
   }
-  // Placement preview visualiser: redrawn only while that panel is open.
-  if (S.panel === 'placement' && (S.hudDirty || (full && now - lastHudViz > (hudVideoPlaying() ? 120 : 600)))) {
+  if (S.panel === 'placement' && (full || S.hudDirty)) {
     lastHudViz = now;
     S.hudDirty = false;
     drawHudViz(now / 1000);
@@ -1734,8 +2501,8 @@ function frame(now) {
   } else if (full && S.motionLine !== -1) {
     S.motionLine = -1;
   }
-  // Only the hovered style tile animates while the sheet is open.
-  if (full && !$('#style-sheet').hidden && S.tileHover && uiFrame % 2 === 0) {
+
+  if (full && !$('#style-sheet').hidden && S.tileHover) {
     const item = S.tileHover;
     const dur = S.previewData?.durationMs || 51000;
     try {
@@ -1744,10 +2511,14 @@ function frame(now) {
       console.error('tile update failed', err);
     }
   }
+  if (full) {
+    S.stats.frames++;
+    S.stats.work += performance.now() - workStart;
+  }
+  measureStats(now);
   scheduleFrame(full ? 0 : 900);
 }
 
-/* ── Drag-to-place HUD editor (Placements tab) ─────────────── */
 
 function wireHudEditor() {
   const panel = $('#panel-placement');
@@ -1761,8 +2532,8 @@ function wireHudEditor() {
     pending = null;
     updateSettings(patch);
   };
-  // Drags update only the preview CSS while moving and save once on release;
-  // wheel bursts are saved 140 ms after the last notch.
+
+
   const queue = (patch) => {
     pending = { ...(pending || {}), ...patch };
   };
@@ -1804,7 +2575,7 @@ function wireHudEditor() {
       drag.cy = r.top + r.height / 2 - sr.top;
       handle.closest('.hud-art')?.classList.add('is-dragging');
     } else {
-      // lyric or watermark: keep the grabbed spot under the pointer.
+
       const r = handle.getBoundingClientRect();
       drag.ox = px - (r.left + r.width / 2 - sr.left);
       drag.oy = py - (r.top - sr.top);
@@ -1813,7 +2584,7 @@ function wireHudEditor() {
     try {
       handle.setPointerCapture(e.pointerId);
     } catch (err) {
-      /* no capture: drag still works inside the panel */
+
     }
     stage.classList.add('is-dragging');
     e.preventDefault();
@@ -1872,7 +2643,7 @@ function wireHudEditor() {
   panel.addEventListener('pointercancel', end);
   panel.addEventListener('lostpointercapture', end, true);
 
-  // Wheel on the preview: blur on the backdrop, size on the album art.
+
   panel.addEventListener(
     'wheel',
     (e) => {
@@ -1898,6 +2669,7 @@ function wireHudEditor() {
 }
 
 async function init() {
+  wireChrome();
   wireUi();
   wireHudEditor();
   S.focused = document.hasFocus();
@@ -1911,17 +2683,46 @@ async function init() {
   await on('player:tick', (tk) => applyTick(tk));
   await on('artwork:changed', (a) => {
     if (!a || !a.key) return;
+    const art = {
+      key: a.key,
+      url: a.dataUrl || a.url || '',
+      mime: a.mime || '',
+      animated: !!a.animated,
+      vizUrl: a.visualiserUrl || '',
+      vizMime: a.visualiserMime || '',
+      vizChecked: !!a.visualiserChecked,
+    };
+    rememberArt(a.key, art);
     if (!S.player?.track || a.key !== S.player.trackKey) return;
-    S.art.key = a.key;
-    applyArt({ key: a.key, url: a.dataUrl || a.url || '', mime: a.mime || '', palette: null, animated: !!a.animated });
+    if (S.demoMode) {
+      // Menu open: keep the preview cover and lyrics, but let the live
+      // visualiser backdrop follow the song like the wallpaper does.
+      syncVizFor(a.key, art);
+      return;
+    }
+    applyArt(art);
   });
   const boot = await invoke('get_boot_state');
   S.platform = boot.platform || 'windows';
   S.displays = boot.displays || [];
   S.discordUrl = boot.discordUrl || DISCORD_URL;
+  S.installed = { ...S.installed, ...(boot.installed || {}) };
   S.customFonts = await loadCustomFonts();
   document.body.dataset.platform = S.platform;
-  $('#tab-screen').textContent = S.platform === 'macos' ? 'Lock Screen' : 'Screen';
+
+  const tabLabels = {
+    ambient: 'Lumen',
+    text: 'Text',
+    font: 'Font',
+    aesthetics: 'Colours',
+    placement: 'Placements',
+    screen: S.platform === 'macos' ? 'Lock Screen' : 'Screen',
+  };
+  for (const tab of $$('.tab')) {
+    const label = tabLabels[tab.dataset.panel] || tab.dataset.panel;
+    tab.setAttribute('aria-label', label);
+    setTip(tab, label);
+  }
   if (boot.settings?.font?.startsWith('custom:') && !S.customFonts.some((f) => f.id === boot.settings.font)) {
     boot.settings.font = 'sf-pro';
     invoke('update_settings', { patch: { font: 'sf-pro' } }).catch((err) => console.error(err));

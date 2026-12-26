@@ -1,5 +1,4 @@
-//! Custom lyric fonts: imported from a local file or downloaded from a URL,
-//! stored under the app config folder as `fonts/<id>.<ext>` with an index file.
+
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -170,7 +169,7 @@ fn store_font(app: &AppHandle, name: String, ext_hint: Option<String>, bytes: Ve
     out_for(app, &stored).ok_or_else(|| "Could not read the saved font.".to_string())
 }
 
-/// Saves a font sent from the UI as a base64 data URL.
+
 #[tauri::command]
 pub fn save_custom_font(app: AppHandle, name: String, ext: String, data_url: String) -> Result<FontOut, String> {
     let payload = match data_url.find("base64,") {
@@ -181,7 +180,7 @@ pub fn save_custom_font(app: AppHandle, name: String, ext: String, data_url: Str
     store_font(&app, name, Some(ext), bytes, "local")
 }
 
-/// Downloads a font from a direct link (.ttf, .otf, .woff or .woff2).
+
 #[tauri::command]
 pub async fn import_font_url(app: AppHandle, url: String) -> Result<FontOut, String> {
     let raw = url.trim().to_string();

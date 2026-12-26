@@ -1,381 +1,347 @@
-import { esc, activeAt, wordState } from '../shared/lyrics.js';
-import { iconFor } from '../shared/icons.js';
+import { esc, activeAt } from '../shared/lyrics.js';
+import { wordsHtml, createSweep } from './sweep.js';
 
-const NS = 'http://www.w3.org/2000/svg';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/* ── Codestyle ─────────────────────────────────────────────── */
-
-function mountCode(root, ctx, withIcons) {
-  const lyrics = ctx.lyrics;
-  const box = document.createElement('div');
-  box.className = 'cs';
-  root.appendChild(box);
-  let key = '';
-
-  return {
-    update(t) {
-      const { line, word } = activeAt(lyrics, t);
-      if (line < 0) {
-        if (key) {
-          key = '';
-          box.innerHTML = '';
-        }
-        return;
-      }
-      const ln = lyrics.lines[line];
-      const ws = ln.words || [];
-      const idx = Math.max(0, word);
-      const w = ws[idx];
-      let pct = 1;
-      if (w && word >= 0 && t < w.endMs) {
-        pct = Math.max(0, Math.min(1, (t - w.startMs) / Math.max(80, w.endMs - w.startMs)));
-      }
-      const step = Math.round(pct * 10);
-      const k = `${line}:${idx}:${step}`;
-      if (k === key) return;
-      key = k;
-
-      const prev = line > 0 ? lyrics.lines[line - 1] : null;
-      const shown = w ? w.text.slice(0, Math.max(1, Math.ceil(w.text.length * pct))) : '';
-      const past = ws
-        .slice(0, idx)
-        .map((x) => `<span class="cs-w past">${esc(x.text)}</span>${withIcons ? iconFor(x.text) : ''}`)
-        .join(' ');
-      const now = w ? `<span class="cs-w now">${esc(shown)}</span>${withIcons ? iconFor(w.text) : ''}` : '';
-      const rest = ws
-        .slice(idx + 1)
-        .map((x) => `<span class="cs-ghost">${esc(x.text)}</span>${withIcons ? iconFor(x.text) : ''}`)
-        .join(' ');
-      const prevRow = prev
-        ? `<div class="cs-row cs-prev"><span class="cs-ln">${String(line).padStart(2, '0')}</span><span class="cs-code"><span class="cs-kw">lyric</span><span class="cs-op"> = </span><span class="cs-q">"</span><span class="cs-old">${esc(prev.text)}</span><span class="cs-q">"</span></span></div>`
-        : '';
-      box.innerHTML = `${prevRow}
-        <div class="cs-row cs-cur">
-          <span class="cs-ln">${String(line + 1).padStart(2, '0')}</span>
-          <span class="cs-code"><span class="cs-kw">lyric</span><span class="cs-op"> = </span><span class="cs-q">"</span>${past ? `${past} ` : ''}${now}${rest ? ` ${rest}` : ''}<span class="cs-cursor"></span><span class="cs-q">"</span><span class="cs-punc">;</span></span>
-        </div>`;
-    },
-  };
-}
-
+// ---------------------------------------------------------------------------
+// Codestyle: the line as a quiet code editor row. No typing, no glow.
+// ---------------------------------------------------------------------------
 export function mountCodestyle(root, ctx) {
-  return mountCode(root, ctx, false);
+  const lyrics = ctx.lyrics;
+  const lines = lyrics?.lines || [];
+  const sweep = createSweep(lyrics);
+  const box = document.createElement('div');
+  box.className = 'cs is-hidden';
+  root.appendChild(box);
+  const num = (i) => String(i + 1).padStart(2, '0');
+  let built = -2;
+  let wordEls = [];
+
+  function row(i, kind) {
+    const ln = lines[i];
+    if (!ln) return '';
+    if (kind === 'cur') {
+      return (
+        `<div class="cs-row cs-cur"><span class="cs-ln">${num(i)}</span>` +
+        `<span class="cs-code"><span class="cs-kw">lyric</span><span class="cs-op"> = </span><span class="cs-q">"</span>${wordsHtml(ln)}<span class="cs-caret" aria-hidden="true"></span><span class="cs-q">"</span><span class="cs-op">;</span></span></div>`
+      );
+    }
+    return (
+      `<div class="cs-row cs-${kind}"><span class="cs-ln">${num(i)}</span>` +
+      `<span class="cs-code"><span class="cs-kw">lyric</span><span class="cs-op"> = </span><span class="cs-q">"</span><span class="cs-old">${esc(ln.text || '')}</span><span class="cs-q">"</span><span class="cs-op">;</span></span></div>`
+    );
+  }
+
+  return {
+    update(tMs) {
+      const t = Number.isFinite(tMs) ? tMs : 0;
+      const { line } = activeAt(lyrics, t);
+      if (line < 0 || !lines[line]) {
+        box.classList.add('is-hidden');
+        built = -2;
+        wordEls = [];
+        return;
+      }
+      box.classList.remove('is-hidden');
+      if (line !== built) {
+        built = line;
+        box.innerHTML = row(line - 1, 'prev') + row(line, 'cur') + row(line + 1, 'next');
+        wordEls = [...box.querySelectorAll('.cs-cur .hw')];
+        sweep.clearAll(wordEls);
+      }
+      sweep.paint(wordEls, lines[line], t);
+    },
+    remount() {
+      built = -2;
+      wordEls = [];
+    },
+    destroy() {},
+  };
 }
 
-export function mountCodestyleVisual(root, ctx) {
-  return mountCode(root, ctx, true);
-}
-
-/* ── Branches ──────────────────────────────────────────────── */
-
+// ---------------------------------------------------------------------------
+// Branches: a vertical song rail. One node per line, rail fills as it plays.
+// ---------------------------------------------------------------------------
 export function mountBranches(root, ctx) {
-  root.classList.add('is-svg');
   const lyrics = ctx.lyrics;
-  let built = -2;
-  let cur = null;
+  const lines = lyrics?.lines || [];
+  const sweep = createSweep(lyrics);
+  const cfg = ctx.styleCfg || {};
+  const total = clamp(Math.round(Number(cfg.lines) || 1), 1, 7);
+  const prevN = Math.floor(total / 2);
+  const nextN = total - 1 - prevN;
+  const ANCHOR = total === 1 ? 0.5 : 0.42;
 
-  function build(i) {
-    const ws = lyrics.lines[i].words || [];
-    const n = ws.length || 1;
-    const sd = i * 53;
-    const cy = 236 + Math.sin(sd) * 16;
-    const d = `M 46 ${(cy + 74).toFixed(1)} C 250 ${(cy - 96 + Math.sin(sd + 1) * 28).toFixed(1)}, 430 ${(cy + 120).toFixed(1)}, 622 ${(cy + 14).toFixed(1)} S 870 ${(cy - 82 + Math.cos(sd) * 22).toFixed(1)}, 954 ${(cy + 46).toFixed(1)}`;
+  const wrap = document.createElement('div');
+  wrap.className = 'br-wrap is-hidden';
+  const rail = document.createElement('div');
+  rail.className = 'br-rail';
+  const fill = document.createElement('span');
+  fill.className = 'br-fill';
+  rail.appendChild(fill);
+  const track = document.createElement('div');
+  track.className = 'br-track';
+  wrap.append(rail, track);
+  root.appendChild(wrap);
 
-    const probe = document.createElementNS(NS, 'svg');
-    probe.style.cssText = 'position:absolute;width:0;height:0;visibility:hidden';
-    const tmp = document.createElementNS(NS, 'path');
-    tmp.setAttribute('d', d);
-    probe.appendChild(tmp);
-    root.appendChild(probe);
-    const len = tmp.getTotalLength() || 900;
-    const pts = [];
-    for (let j = 0; j < n; j++) pts.push(tmp.getPointAtLength(len * ((j + 0.5) / n)));
-    root.removeChild(probe);
+  const rows = [];
+  const rowWords = [];
+  lines.forEach((line) => {
+    const row = document.createElement('div');
+    row.className = 'br-row';
+    row.innerHTML = `<span class="br-dot"></span><span class="br-text">${wordsHtml(line)}</span>`;
+    track.appendChild(row);
+    rows.push(row);
+    rowWords.push([...row.querySelectorAll('.hw')]);
+  });
 
-    const p0 = pts[0];
-    const fork = `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} C ${(p0.x + 60).toFixed(1)} ${(p0.y - 76).toFixed(1)}, ${(p0.x + 140).toFixed(1)} ${(p0.y - 22).toFixed(1)}, ${(p0.x + 178).toFixed(1)} ${(p0.y - 102).toFixed(1)}`;
-    const nodes = ws
-      .map((w, j) => {
-        const p = pts[j];
-        const ty = p.y + (j % 2 === 1 ? 56 : -38);
-        return `<circle class="br-dot" data-j="${j}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5.5"/>
-                <text class="br-txt" data-j="${j}" x="${p.x.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle">${esc(w.text)}</text>`;
-      })
-      .join('');
-
-    root.innerHTML = `<svg viewBox="0 0 1000 460" preserveAspectRatio="xMidYMid meet">
-      <path class="br-fork" d="${fork}"/>
-      <circle class="br-fork-dot" cx="${(p0.x + 178).toFixed(1)}" cy="${(p0.y - 102).toFixed(1)}" r="5"/>
-      <path class="br-path" d="${d}"/>
-      <path class="br-progress" d="${d}" style="stroke-dasharray:${len.toFixed(1)};stroke-dashoffset:${len.toFixed(1)}"/>
-      ${nodes}
-    </svg>`;
-    cur = {
-      ws,
-      len,
-      dash: -1,
-      progress: root.querySelector('.br-progress'),
-      dots: [...root.querySelectorAll('.br-dot')],
-      txts: [...root.querySelectorAll('.br-txt')],
-    };
-  }
-
-  return {
-    update(t) {
-      const { line, word } = activeAt(lyrics, t);
-      if (line < 0) {
-        if (built !== -1) {
-          built = -1;
-          cur = null;
-          root.innerHTML = '';
-        }
-        return;
-      }
-      if (line !== built) {
-        built = line;
-        build(line);
-      }
-      if (!cur) return;
-      const idx = Math.max(0, word);
-      const w = cur.ws[idx];
-      let p = 0;
-      if (w && word >= 0) p = Math.max(0, Math.min(1, (t - w.startMs) / Math.max(80, w.endMs - w.startMs)));
-      const frac = (idx + p) / cur.ws.length;
-      const off = Math.round(cur.len * (1 - frac));
-      if (Math.abs(off - cur.dash) > 1) {
-        cur.dash = off;
-        cur.progress.style.strokeDashoffset = String(off);
-      }
-      for (let j = 0; j < cur.ws.length; j++) {
-        const st = wordState(cur.ws[j], j, word, t);
-        const dot = cur.dots[j];
-        if (dot.dataset.st === st) continue;
-        dot.dataset.st = st;
-        cur.txts[j].dataset.st = st;
-        dot.setAttribute('class', `br-dot ${st}`);
-        dot.setAttribute('r', st === 'now' ? '11' : st === 'past' ? '7.5' : '5.5');
-        cur.txts[j].setAttribute('class', `br-txt ${st}`);
-      }
-    },
-  };
-}
-
-/* ── Web ───────────────────────────────────────────────────── */
-
-export function mountWeb(root, ctx) {
-  root.classList.add('is-svg');
-  const lyrics = ctx.lyrics;
-  let built = -2;
-  let cur = null;
-  const CX = 500;
-  const CY = 232;
-  const RX = 305;
-  const RY = 144;
-
-  function build(i) {
-    const ws = lyrics.lines[i].words || [];
-    const n = ws.length || 1;
-    const rot = (((i * 47) % 360) * Math.PI) / 180;
-    const spokes = 12;
-    let lines = '';
-    for (const lv of [0.2, 0.36, 0.54, 0.72, 0.9]) {
-      const pts = [];
-      for (let k = 0; k < spokes; k++) {
-        const a = rot + (k / spokes) * Math.PI * 2;
-        pts.push([CX + Math.cos(a) * RX * lv, CY + Math.sin(a) * RY * lv]);
-      }
-      let dd = '';
-      for (let k = 0; k < spokes; k++) {
-        const a = pts[k];
-        const b = pts[(k + 1) % spokes];
-        const mx = (a[0] + b[0]) / 2;
-        const my = (a[1] + b[1]) / 2;
-        const sx = CX + (mx - CX) * 0.9;
-        const sy = CY + (my - CY) * 0.9;
-        if (k === 0) dd += `M ${a[0].toFixed(1)} ${a[1].toFixed(1)} `;
-        dd += `Q ${sx.toFixed(1)} ${sy.toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)} `;
-      }
-      lines += `<path class="web-ring" d="${dd}Z"/>`;
-    }
-    for (let k = 0; k < spokes; k++) {
-      const a = rot + (k / spokes) * Math.PI * 2;
-      lines += `<line class="web-spoke" x1="${CX}" y1="${CY}" x2="${(CX + Math.cos(a) * RX).toFixed(1)}" y2="${(CY + Math.sin(a) * RY).toFixed(1)}"/>`;
-    }
-
-    const start = -Math.PI / 2 + rot * 0.35;
-    const items = ws.map((w, j) => {
-      const a = start + (j / n) * Math.PI * 2;
-      const ex = CX + Math.cos(a) * RX;
-      const ey = CY + Math.sin(a) * RY;
-      const tx = CX + Math.cos(a) * (RX + 24);
-      const ty = CY + Math.sin(a) * (RY + 28) + 10;
-      const anchor = Math.cos(a) > 0.3 ? 'start' : Math.cos(a) < -0.3 ? 'end' : 'middle';
-      return { w, ex, ey, tx, ty, anchor };
+  let H = 0;
+  let tops = [];
+  let heights = [];
+  let cur = -2;
+  let trackY = 0;
+  let targetY = 0;
+  let lastT = -1;
+  let dirty = true;
+  let warm = 0;
+  let ro = null;
+  if (typeof ResizeObserver === 'function') {
+    ro = new ResizeObserver(() => {
+      dirty = true;
     });
+    ro.observe(root);
+  }
 
-    const strands = items
-      .map(
-        (it, j) =>
-          `<line class="web-strand" data-j="${j}" x1="${CX}" y1="${CY}" x2="${it.ex.toFixed(1)}" y2="${it.ey.toFixed(1)}"/>`,
-      )
-      .join('');
-    const knots = items
-      .map((it, j) => `<circle class="web-knot" data-j="${j}" cx="${it.ex.toFixed(1)}" cy="${it.ey.toFixed(1)}" r="4.5"/>`)
-      .join('');
-    const texts = items
-      .map(
-        (it, j) =>
-          `<text class="web-txt" data-j="${j}" x="${it.tx.toFixed(1)}" y="${it.ty.toFixed(1)}" text-anchor="${it.anchor}">${esc(it.w.text)}</text>`,
-      )
-      .join('');
+  function showWindow(curLine) {
+    const lo = Math.max(0, curLine - prevN);
+    const hi = Math.min(rows.length - 1, curLine + nextN);
+    for (let i = 0; i < rows.length; i++) {
+      const near = i >= lo && i <= hi;
+      rows[i].style.visibility = near ? 'visible' : 'hidden';
+    }
+  }
 
-    root.innerHTML = `<svg viewBox="0 0 1000 460" preserveAspectRatio="xMidYMid meet">
-      <g class="web-lines">${lines}</g>
-      <g class="web-silk">${strands}</g>
-      <g class="web-knots">${knots}</g>
-      <g class="web-words">${texts}</g>
-    </svg>`;
-    cur = {
-      ws,
-      strands: [...root.querySelectorAll('.web-strand')],
-      knots: [...root.querySelectorAll('.web-knot')],
-      txts: [...root.querySelectorAll('.web-txt')],
-    };
+  function measure() {
+    if (!ro) dirty = true;
+    if (!dirty && tops.length) return;
+    dirty = false;
+    const rect = root.getBoundingClientRect();
+    H = Math.max(1, Math.round(rect.height));
+    heights = rows.map((r) => r.offsetHeight || 52);
+    const gap = Math.max(8, H * 0.035);
+    let y = 0;
+    tops = heights.map((h) => {
+      const top = y;
+      y += h + gap;
+      return top;
+    });
+    rows.forEach((r, i) => {
+      r.style.top = `${tops[i].toFixed(1)}px`;
+    });
+    if (cur >= 0 && rows[cur]) {
+      showWindow(cur);
+      targetY = H * ANCHOR - (tops[cur] + heights[cur] / 2);
+      trackY = targetY;
+    }
   }
 
   return {
-    update(t) {
-      const { line, word } = activeAt(lyrics, t);
-      if (line < 0) {
-        if (built !== -1) {
-          built = -1;
-          cur = null;
-          root.innerHTML = '';
-        }
+    update(tMs) {
+      const t = Number.isFinite(tMs) ? tMs : 0;
+      warm++;
+      if (warm === 24 || warm === 80) dirty = true;
+      measure();
+      const { line } = activeAt(lyrics, t);
+      const dt = lastT < 0 ? 0.016 : clamp((t - lastT) / 1000, 0, 0.1);
+      lastT = t;
+      if (line < 0 || !lines[line]) {
+        wrap.classList.add('is-hidden');
+        cur = -2;
         return;
       }
-      if (line !== built) {
-        built = line;
-        build(line);
+      wrap.classList.remove('is-hidden');
+      if (line !== cur) {
+        const prev = cur;
+        cur = line;
+        for (let i = 0; i < rows.length; i++) {
+          rows[i].classList.toggle('is-cur', i === cur);
+          rows[i].classList.toggle('is-past', i < cur);
+          rows[i].classList.toggle('is-next', i > cur);
+        }
+        targetY = H * ANCHOR - (tops[cur] + heights[cur] / 2);
+        if (prev < 0 || Math.abs(targetY - trackY) > H) trackY = targetY;
+        showWindow(cur);
+        if (prev >= 0) sweep.clearAll(rowWords[prev]);
       }
-      if (!cur) return;
-      for (let j = 0; j < cur.ws.length; j++) {
-        const st = wordState(cur.ws[j], j, word, t);
-        const strand = cur.strands[j];
-        if (strand.dataset.st === st) continue;
-        strand.dataset.st = st;
-        cur.knots[j].dataset.st = st;
-        cur.txts[j].dataset.st = st;
-        strand.setAttribute('class', `web-strand ${st}`);
-        cur.knots[j].setAttribute('class', `web-knot ${st}`);
-        cur.knots[j].setAttribute('r', st === 'now' ? '9' : '4.5');
-        cur.txts[j].setAttribute('class', `web-txt ${st}`);
-      }
+      trackY += (targetY - trackY) * (1 - Math.exp(-dt * 7.5));
+      if (Math.abs(targetY - trackY) < 0.05) trackY = targetY;
+      track.style.transform = `translate3d(0,${trackY.toFixed(2)}px,0)`;
+      const ln = lines[cur];
+      const lp = clamp((t - ln.startMs) / Math.max(200, ln.endMs - ln.startMs), 0, 1);
+      const hFill = clamp(tops[cur] + trackY + heights[cur] * lp, 0, H);
+      fill.style.height = `${hFill.toFixed(1)}px`;
+      sweep.paint(rowWords[cur], ln, t);
+    },
+    remount() {
+      tops = [];
+      cur = -2;
+      lastT = -1;
+      dirty = true;
+    },
+    destroy() {
+      try {
+        ro?.disconnect();
+      } catch (err) {}
     },
   };
 }
 
-/* ── Constellation ─────────────────────────────────────────── */
+// ---------------------------------------------------------------------------
+// Constellation: stars sit above the words of the current line and join up.
+// ---------------------------------------------------------------------------
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
 
 export function mountConstellation(root, ctx) {
-  root.classList.add('is-svg');
   const lyrics = ctx.lyrics;
-  let built = -2;
-  let cur = null;
+  const lines = lyrics?.lines || [];
+  const sweep = createSweep(lyrics);
+  const stage = document.createElement('div');
+  stage.className = 'co-stage is-hidden';
 
-  function build(i) {
-    const ws = lyrics.lines[i].words || [];
-    const n = ws.length || 1;
-    const rand = rng(i * 977 + 13);
-    let stars = '';
-    for (let k = 0; k < 74; k++) {
-      const x = 24 + rand() * 952;
-      const y = 16 + rand() * 428;
-      const r = 0.7 + rand() * 1.7;
-      stars += `<circle class="co-star" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" opacity="${(0.12 + rand() * 0.5).toFixed(2)}"/>`;
+  const rnd = seeded(20260311);
+  let sky = '';
+  for (let i = 0; i < 72; i++) {
+    const x = (rnd() * 1000).toFixed(1);
+    const y = (rnd() * 360).toFixed(1);
+    const r = (0.5 + rnd() * 1.3).toFixed(2);
+    const o = (0.1 + rnd() * 0.32).toFixed(2);
+    sky += `<circle cx="${x}" cy="${y}" r="${r}" opacity="${o}"/>`;
+  }
+  stage.innerHTML =
+    `<svg class="co-sky" viewBox="0 0 1000 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}</svg>` +
+    '<svg class="co-lines" aria-hidden="true"></svg>' +
+    '<div class="co-copy">' +
+    '<div class="co-slot co-prev"><div class="co-line"></div></div>' +
+    '<div class="co-slot co-now"><div class="co-line"></div></div>' +
+    '<div class="co-slot co-next"><div class="co-line"></div></div>' +
+    '</div>';
+  root.appendChild(stage);
+  const svg = stage.querySelector('.co-lines');
+  const slots = {
+    prev: stage.querySelector('.co-prev .co-line'),
+    now: stage.querySelector('.co-now .co-line'),
+    next: stage.querySelector('.co-next .co-line'),
+    prevSlot: stage.querySelector('.co-prev'),
+    nextSlot: stage.querySelector('.co-next'),
+  };
+
+  let cur = -2;
+  let wordEls = [];
+  let dirty = true;
+  let warm = 0;
+  let lastSig = '';
+  let ro = null;
+  if (typeof ResizeObserver === 'function') {
+    ro = new ResizeObserver(() => {
+      dirty = true;
+    });
+    ro.observe(root);
+  }
+
+  function drawStars() {
+    const sr = stage.getBoundingClientRect();
+    const W = sr.width;
+    const H = sr.height;
+    if (W < 4 || H < 4) return;
+    svg.setAttribute('viewBox', `0 0 ${W.toFixed(1)} ${H.toFixed(1)}`);
+    if (!wordEls.length) {
+      svg.innerHTML = '';
+      return;
     }
-    const pts = ws.map((_, j) => ({
-      x: n === 1 ? 500 : 108 + (j * 784) / (n - 1),
-      y: 230 + Math.sin(j * 1.7 + i * 1.3) * 60 + Math.cos(j * 2.9 + i * 0.7) * 24,
-    }));
-    let links = '';
-    for (let j = 0; j < n - 1; j++) {
-      links += `<line class="co-link" data-j="${j}" x1="${pts[j].x.toFixed(1)}" y1="${pts[j].y.toFixed(1)}" x2="${pts[j + 1].x.toFixed(1)}" y2="${pts[j + 1].y.toFixed(1)}"/>`;
+    const unit = parseFloat(getComputedStyle(slots.now).fontSize) || 24;
+    const pts = wordEls.map((w) => {
+      const r = w.getBoundingClientRect();
+      return { x: r.left - sr.left + r.width / 2, y: r.top - sr.top - unit * 0.4 };
+    });
+    let g = '';
+    if (pts.length > 1) {
+      g += `<polyline class="co-path" points="${pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="none"/>`;
+      let last = -1;
+      for (let i = 0; i < wordEls.length; i++) {
+        if (wordEls[i].dataset.on || wordEls[i].dataset.done) last = i;
+      }
+      if (last > 0) {
+        g += `<polyline class="co-path-lit" points="${pts
+          .slice(0, last + 1)
+          .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+          .join(' ')}" fill="none"/>`;
+      }
     }
-    const nodes = pts
-      .map(
-        (p, j) => `<g class="co-node" data-j="${j}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})">
-          <circle class="co-halo" r="19"/><circle class="co-core" r="5.5"/>
-          <path class="co-flare" d="M -23 0 H 23 M 0 -23 V 23"/>
-        </g>`,
-      )
-      .join('');
-    const labels = pts
-      .map(
-        (p, j) =>
-          `<text class="co-txt" data-j="${j}" x="${p.x.toFixed(1)}" y="${(p.y + 54).toFixed(1)}" text-anchor="middle">${esc(ws[j].text)}</text>`,
-      )
-      .join('');
-    root.innerHTML = `<svg viewBox="0 0 1000 460" preserveAspectRatio="xMidYMid meet">
-      <ellipse cx="500" cy="230" rx="470" ry="200" fill="var(--hl)" opacity=".035"/>
-      <ellipse cx="500" cy="230" rx="300" ry="130" fill="var(--hl)" opacity=".045"/>
-      <g class="co-stars">${stars}</g>
-      <g class="co-links">${links}</g>
-      <g class="co-nodes">${nodes}</g>
-      <g class="co-labels">${labels}</g>
-    </svg>`;
-    cur = {
-      ws,
-      links: [...root.querySelectorAll('.co-link')],
-      nodes: [...root.querySelectorAll('.co-node')],
-      txts: [...root.querySelectorAll('.co-txt')],
-    };
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const w = wordEls[i];
+      const st = w.dataset.on ? 'on' : w.dataset.done ? 'done' : 'next';
+      if (st === 'on') {
+        g += `<circle class="co-halo" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(unit * 0.25).toFixed(1)}"/>`;
+      }
+      g += `<circle class="co-star is-${st}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(unit * (st === 'on' ? 0.092 : 0.064)).toFixed(2)}"/>`;
+    }
+    svg.innerHTML = g;
   }
 
   return {
-    update(t) {
-      const { line, word } = activeAt(lyrics, t);
-      if (line < 0) {
-        if (built !== -1) {
-          built = -1;
-          cur = null;
-          root.innerHTML = '';
-        }
+    update(tMs) {
+      const t = Number.isFinite(tMs) ? tMs : 0;
+      warm++;
+      if (warm === 24 || warm === 80) dirty = true;
+      const { line } = activeAt(lyrics, t);
+      if (line < 0 || !lines[line]) {
+        stage.classList.add('is-hidden');
+        cur = -2;
+        wordEls = [];
         return;
       }
-      if (line !== built) {
-        built = line;
-        build(line);
-      }
-      if (!cur) return;
-      for (let j = 0; j < cur.ws.length; j++) {
-        const st = wordState(cur.ws[j], j, word, t);
-        const node = cur.nodes[j];
-        if (node.dataset.st === st) continue;
-        node.dataset.st = st;
-        cur.txts[j].dataset.st = st;
-        node.setAttribute('class', `co-node ${st}`);
-        cur.nodes[j].querySelector('.co-core').setAttribute('r', st === 'now' ? '8.5' : st === 'past' ? '6.5' : '4.5');
-        cur.txts[j].setAttribute('class', `co-txt ${st}`);
-      }
-      for (let j = 0; j < cur.links.length; j++) {
-        const lit = wordState(cur.ws[j + 1], j + 1, word, t) !== 'next';
-        const cls = `co-link ${lit ? 'lit' : 'dim'}`;
-        if (cur.links[j].dataset.cls !== cls) {
-          cur.links[j].dataset.cls = cls;
-          cur.links[j].setAttribute('class', cls);
+      stage.classList.remove('is-hidden');
+      if (line !== cur) {
+        cur = line;
+        for (const k of ['prev', 'now', 'next']) {
+          const idx = k === 'prev' ? line - 1 : k === 'next' ? line + 1 : line;
+          const ln = idx >= 0 && idx < lines.length ? lines[idx] : null;
+          slots[k].innerHTML = ln ? wordsHtml(ln) : '';
         }
+        slots.prevSlot.classList.toggle('is-empty', line <= 0);
+        slots.nextSlot.classList.toggle('is-empty', line >= lines.length - 1);
+        slots.now.classList.remove('is-in');
+        void slots.now.offsetWidth;
+        slots.now.classList.add('is-in');
+        wordEls = [...slots.now.querySelectorAll('.hw')];
+        sweep.clearAll(wordEls);
+        dirty = true;
       }
+      sweep.paint(wordEls, lines[cur], t);
+      const sig = wordEls.map((w) => (w.dataset.on ? 'o' : w.dataset.done ? 'd' : '.')).join('');
+      if (dirty || sig !== lastSig) {
+        dirty = false;
+        lastSig = sig;
+        drawStars();
+      }
+    },
+    remount() {
+      cur = -2;
+      wordEls = [];
+      lastSig = '';
+      dirty = true;
+    },
+    destroy() {
+      try {
+        ro?.disconnect();
+      } catch (err) {}
     },
   };
 }

@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,7 @@ pub struct DisplayInfo {
     pub enabled: bool,
 }
 
-/// The cover art of the song that is playing, ready for the UI.
+
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Artwork {
@@ -30,12 +30,28 @@ pub struct Artwork {
     pub mime: String,
     pub data_url: String,
     pub animated: bool,
+
+    #[serde(default)]
+    pub visualiser_url: String,
+    #[serde(default)]
+    pub visualiser_mime: String,
+    #[serde(default)]
+    pub visualiser_checked: bool,
+}
+
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Visualiser {
+    pub key: String,
+    pub mime: String,
+    pub data_url: String,
 }
 
 #[derive(Default)]
 pub struct Shift {
     pub track_key: String,
-    /// Manual lyric shift in seconds, in steps of 0.1 s.
+
     pub secs: f64,
 }
 
@@ -46,8 +62,9 @@ pub struct AppState {
     pub player: Mutex<PlayerState>,
     pub shift: Mutex<Shift>,
     pub art: Mutex<Option<Artwork>>,
-    /// True while the wallpaper window is parented under Explorer's WorkerW.
+
     pub wallpaper_parented: AtomicBool,
+    pub song_idle: AtomicBool,
     pub quit: AtomicBool,
     pub refresh: AtomicBool,
     pub version: String,
@@ -80,6 +97,7 @@ impl AppState {
             shift: Mutex::new(Shift::default()),
             art: Mutex::new(None),
             wallpaper_parented: AtomicBool::new(false),
+            song_idle: AtomicBool::new(true),
             quit: AtomicBool::new(false),
             refresh: AtomicBool::new(false),
             version,
@@ -117,7 +135,7 @@ fn same_monitor(a: &tauri::Monitor, b: &tauri::Monitor) -> bool {
     a.position() == b.position() && a.size() == b.size()
 }
 
-/// Enumerates connected displays with stable keys and whether each one shows the wallpaper.
+
 pub fn displays(app: &AppHandle) -> Vec<DisplayInfo> {
     let monitors = app.available_monitors().unwrap_or_default();
     let primary = app.primary_monitor().ok().flatten();
@@ -160,12 +178,13 @@ pub fn displays(app: &AppHandle) -> Vec<DisplayInfo> {
     out
 }
 
-/// Applies a settings patch, saves it, and tells windows and the tray about it.
+
 pub fn apply_patch(app: &AppHandle, patch: SettingsPatch) -> Settings {
     let state = app.state::<AppState>();
     let platform = state.platform;
-    // The tray menu only shows a few fields; skip rebuilding it for things
-    // like drag positions and blur, which change many times per second.
+    let provider_patch = patch.provider.is_some();
+
+
     let tray_sig = |s: &Settings| {
         format!(
             "{:?}|{:?}|{}|{}|{}|{}|{:?}",
@@ -183,6 +202,9 @@ pub fn apply_patch(app: &AppHandle, patch: SettingsPatch) -> Settings {
         (changed, s.clone(), tray_changed)
     };
     if changed {
+        if provider_patch {
+            state.refresh.store(true, Ordering::SeqCst);
+        }
         let _ = app.emit("settings:changed", &updated);
         crate::wallpaper::sync(app);
         crate::ambient::sync(app);

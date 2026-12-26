@@ -3,6 +3,7 @@ pub mod catalog;
 pub mod commands;
 pub mod fonts;
 pub mod lyrics;
+pub mod perf;
 pub mod player;
 pub mod power;
 pub mod settings;
@@ -47,6 +48,9 @@ pub fn run() {
             commands::get_overlay_geometry,
             commands::get_artwork,
             commands::push_snapshot,
+            commands::provider_installed,
+            commands::open_provider_install,
+            commands::perf_stats,
             commands::open_discord,
             commands::win_minimize,
             commands::win_toggle_maximize,
@@ -61,7 +65,7 @@ pub fn run() {
         .expect("error while building Stamped")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                wallpaper::restore_desktop(app);
+                wallpaper::restore_all(app);
             }
         });
 }

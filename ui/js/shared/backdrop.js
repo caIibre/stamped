@@ -1,17 +1,52 @@
-/// Paints the soft album-colour backdrop (the flowing visual) into any 2D
-/// context. The app window, the HUD preview, the wallpaper and the lock-screen
-/// snapshot all call this one function, so they look exactly the same.
-export function paintBackdrop(ctx, W, H, t, src) {
+export function backdropBlur(settings, scale = 1) {
+  const s = settings || {};
+  const pct = Math.max(0, Math.min(100, Number(s.blurStrength ?? 60)));
+  if (pct <= 0 || s.blurType === 'none') return 'none';
+  const k = Math.max(0.1, Number(scale) || 1);
+  // Small factor on purpose: at 1080p the backdrop should read as frosted but
+  // the clip behind it must still be recognisable.
+  const b = pct * 0.075 * k;
+  switch (s.blurType) {
+    case 'soft':
+      return `blur(${(b * 1.45).toFixed(2)}px) saturate(1.04) brightness(0.86) contrast(0.96)`;
+    case 'frosted':
+      return `blur(${(b * 1.15).toFixed(2)}px) saturate(1.55) brightness(0.95) contrast(1.08)`;
+    case 'dreamy':
+      return `blur(${(b * 1.9).toFixed(2)}px) saturate(1.65) hue-rotate(10deg) brightness(0.98)`;
+    default:
+      return `blur(${b.toFixed(2)}px) saturate(1.18) brightness(0.93)`;
+  }
+}
+
+
+export function paintBackdrop(ctx, W, H, t, src, filter = 'none', layers = 3) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
+  ctx.globalFilter = 'none';
   ctx.fillStyle = '#081120';
   ctx.fillRect(0, 0, W, H);
   if (!src) return;
   const iw = src.videoWidth || src.naturalWidth;
   const ih = src.videoHeight || src.naturalHeight;
   if (!iw || !ih) return;
-  for (let i = 0; i < 3; i++) {
-    // Calm backdrop: a slow, small sway around a fixed pose (no spinning).
+  const hasFilter = !!filter && filter !== 'none';
+  const isVideo = src.tagName === 'VIDEO';
+  if (isVideo) {
+    // One full-bleed frame, slightly overscanned so the blur has room to spill.
+    // Rotating or stacking video frames turns the clip into mush.
+    const sc = Math.max(W / iw, H / ih) * 1.18;
+    const dw = iw * sc;
+    const dh = ih * sc;
+    ctx.save();
+    ctx.filter = hasFilter ? filter : 'none';
+    ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    ctx.restore();
+    ctx.filter = 'none';
+    return;
+  }
+  const count = Math.max(1, Math.min(3, layers | 0));
+  for (let i = 0; i < count; i++) {
+
     const ang = i * 2.1 + Math.sin(t * 0.05 + i * 1.7) * 0.16;
     const sc = (i === 0 ? 2.0 : 1.7) + Math.sin(t * 0.045 + i * 2.3) * 0.05;
     const ox = Math.sin(t * 0.04 + i * 1.9) * W * 0.05;
@@ -24,17 +59,46 @@ export function paintBackdrop(ctx, W, H, t, src) {
     ctx.globalCompositeOperation = i === 0 ? 'source-over' : i === 1 ? 'screen' : 'lighter';
     if (i === 1) ctx.rotate(0.35);
     if (i === 2) ctx.rotate(-0.5);
-    // Cover-crop the frame into the square layer.
+    ctx.filter = hasFilter ? filter : 'none';
+
     const s = Math.max(side / iw, side / ih);
     const sw = side / s;
     const sh = side / s;
     ctx.drawImage(src, (iw - sw) / 2, (ih - sh) / 2, sw, sh, -side / 2, -side / 2, side, side);
     ctx.restore();
   }
+  if (hasFilter) ctx.filter = 'none';
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
 }
 
-/// The lyric base for both the app preview and the wallpaper, in px.
-/// At the default size (0.68) this gives the same 16px root as the app preview.
+
 export const LYRIC_BASE = '23.53px';
+
+// Filter for the small visualiser proxy canvas (240x135). The blur radius is
+// scaled down by how many screen pixels each canvas pixel covers, so after CSS
+// stretches the canvas to fullscreen the softness matches the blur setting.
+export function vizProxyFilter(settings, screenPerCanvasPx = 1) {
+  const s = settings || {};
+  const pct = Math.max(0, Math.min(100, Number(s.blurStrength ?? 60)));
+  const type = s.blurType || 'frosted';
+  const k = Math.max(1, Number(screenPerCanvasPx) || 1);
+  if (pct <= 0 || type === 'none') return 'blur(0.6px) saturate(1.05) brightness(0.9)';
+  const screen = pct * 0.32;
+  let radius;
+  let rest;
+  switch (type) {
+    case 'soft':
+      radius = (screen * 1.45) / k;
+      rest = 'saturate(1.04) brightness(0.86) contrast(0.96)';
+      break;
+    case 'dreamy':
+      radius = (screen * 1.9) / k;
+      rest = 'saturate(1.65) hue-rotate(10deg) brightness(0.98)';
+      break;
+    default:
+      radius = (screen * 1.15) / k;
+      rest = 'saturate(1.55) brightness(0.95) contrast(1.08)';
+  }
+  return `blur(${Math.max(0.5, radius).toFixed(2)}px) ${rest}`;
+}

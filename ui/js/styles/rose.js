@@ -1,12 +1,8 @@
-import { esc, activeAt } from '../shared/lyrics.js';
+import { activeAt } from '../shared/lyrics.js';
+import { wordsHtml, createSweep } from './sweep.js';
 import { ROSE_ROWS } from './roseDots.js';
 
-/* Shared pointer tracker (client coordinates), used by preview and tiles. */
-const mouse = { x: 0, y: 0 };
-window.addEventListener('pointermove', (e) => {
-  mouse.x = e.clientX;
-  mouse.y = e.clientY;
-});
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 let ROSE_MASK = null;
 function roseMask() {
@@ -27,62 +23,62 @@ function roseMask() {
   return ROSE_MASK;
 }
 
-/// Magnetic Rose: a white dot-matrix rose swaying on its stem, with the line
-/// stacked over it like a poster. The word being sung takes the highlight.
+// Magnetic Rose: the dot rose sways on the right, the lyric column sits on the
+// left and uses the shared sweep. Petals lean away from the cursor.
 export function mountMagneticRose(root, ctx) {
+  const lyrics = ctx.lyrics;
+  const lines = lyrics?.lines || [];
+  const sweep = createSweep(lyrics);
+  const paletteNow = () => (typeof ctx.paletteNow === 'function' ? ctx.paletteNow() : ctx.palette) || { text: '#f4efe8', highlight: '#f2a195' };
+
   const canvas = document.createElement('canvas');
   canvas.className = 'rose-canvas';
   root.appendChild(canvas);
   const g = canvas.getContext('2d');
 
-  const overlay = document.createElement('div');
-  overlay.className = 'rose-lines';
-  overlay.innerHTML = `
-    <div class="rose-slot rose-prev"></div>
-    <div class="rose-slot rose-now"></div>
-    <div class="rose-slot rose-next"></div>`;
-  root.appendChild(overlay);
-  const prevEl = overlay.querySelector('.rose-prev');
-  const nowEl = overlay.querySelector('.rose-now');
-  const nextEl = overlay.querySelector('.rose-next');
-
-  const lyrics = ctx.lyrics;
-  const lines = lyrics?.lines || [];
-  const palette = ctx.palette || { text: '#f4efe8', highlight: '#f2a195' };
+  const copy = document.createElement('div');
+  copy.className = 'rose-copy is-hidden';
+  copy.innerHTML =
+    '<div class="rose-slot rose-prev"><div class="rose-line"></div></div>' +
+    '<div class="rose-slot rose-now"><div class="rose-line"></div></div>' +
+    '<div class="rose-slot rose-next"><div class="rose-line"></div></div>';
+  root.appendChild(copy);
+  const slots = {
+    prev: { slot: copy.querySelector('.rose-prev'), line: copy.querySelector('.rose-prev .rose-line') },
+    now: { slot: copy.querySelector('.rose-now'), line: copy.querySelector('.rose-now .rose-line') },
+    next: { slot: copy.querySelector('.rose-next'), line: copy.querySelector('.rose-next .rose-line') },
+  };
 
   let W = 0;
   let H = 0;
   let dpr = 1;
   let dots = [];
   let cx = 0;
-  let cy = 0;
   let pivot = { x: 0, y: 0 };
   let reach = 60;
   let roseS = 1;
-  let key = '';
-  let wordKey = '';
+  let cur = -2;
+  let wordEls = [];
+  let wasOn = false;
 
   function layout() {
     const rect = root.getBoundingClientRect();
     const nw = Math.max(1, Math.round(rect.width));
     const nh = Math.max(1, Math.round(rect.height));
-    dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (nw === W && nh === H && dots.length) return;
+    const ndpr = Math.min(2, window.devicePixelRatio || 1);
+    if (nw === W && nh === H && dots.length && ndpr === dpr) return;
     W = nw;
     H = nh;
+    dpr = ndpr;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const mask = roseMask();
-    roseS = Math.min((W * 0.72) / mask.W, (H * 0.94) / mask.H);
-    const bottom = H * 0.995;
-    cx = W / 2;
-    cy = bottom - (mask.H - 70) * roseS;
+    roseS = Math.min((W * 0.36) / mask.W, (H * 0.84) / mask.H);
+    const bottom = H * 1.02;
+    cx = W * 0.74;
     pivot = { x: cx, y: bottom };
-    reach = Math.min(W, H) * 0.42;
-    const cs = getComputedStyle(root);
-    const basePx = (parseFloat(cs.getPropertyValue('--base')) || 16) * (parseFloat(cs.getPropertyValue('--scale')) || 1);
-    overlay.style.fontSize = `${Math.max(8, Math.min(2.5 * basePx, H * 0.2)).toFixed(2)}px`;
+    reach = Math.min(W, H) * 0.34;
     const all = [
       ...mask.petals.map(([mx, my]) => ({ mx, my, kind: 0 })),
       ...mask.stem.map(([mx, my]) => ({ mx, my, kind: 1 })),
@@ -92,16 +88,6 @@ export function mountMagneticRose(root, ctx) {
       const hy = bottom - (mask.H - d.my) * roseS;
       return { hx, hy, x: hx, y: hy, kind: d.kind };
     });
-    void cy;
-  }
-
-  function lineHtml(line) {
-    return (line?.words || [])
-      .map(
-        (w, j) =>
-          `<span class="rose-w" data-j="${j}"><span class="rose-t">${esc(w.text)}</span></span>`,
-      )
-      .join(' ');
   }
 
   return {
@@ -109,82 +95,80 @@ export function mountMagneticRose(root, ctx) {
       const tMs2 = Number.isFinite(tMs) ? tMs : 0;
       layout();
       const t = tMs2 / 1000;
-      const { line, word } = activeAt(lyrics, tMs2);
+      const { line } = activeAt(lyrics, tMs2);
       const on = line >= 0 && !!lines[line];
-      overlay.classList.toggle('is-hidden', !on);
-      if (!on) key = '';
-      if (on) {
-        const k = String(line);
-        if (k !== key) {
-          key = k;
-          prevEl.innerHTML = line > 0 ? lineHtml(lines[line - 1]) : '';
-          nowEl.innerHTML = lineHtml(lines[line]);
-          nextEl.innerHTML = lines[line + 1] ? lineHtml(lines[line + 1]) : '';
-          nextEl.classList.toggle('is-empty', !lines[line + 1]);
-          nowEl.classList.remove('rise');
-          void nowEl.offsetWidth;
-          nowEl.classList.add('rise');
-          wordKey = '';
+
+      if (!on) {
+        copy.classList.add('is-hidden');
+        cur = -2;
+        wordEls = [];
+        if (wasOn) {
+          g.clearRect(0, 0, W, H);
+          wasOn = false;
         }
-        const ws = lines[line].words || [];
-        const wi = Math.max(0, word);
-        const wk = `${line}:${wi}`;
-        if (wk !== wordKey) {
-          wordKey = wk;
-          nowEl.querySelectorAll('.rose-w').forEach((el, j) => {
-            el.classList.toggle('is-past', j < wi);
-            el.classList.toggle('is-next', j > wi);
-            el.classList.toggle('is-now', j === wi);
-          });
-          prevEl.querySelectorAll('.rose-w').forEach((el) => el.classList.add('is-past'));
-          nextEl.querySelectorAll('.rose-w').forEach((el) => el.classList.add('is-next'));
-        }
-        void ws;
+        return;
       }
+      wasOn = true;
+      copy.classList.remove('is-hidden');
+      if (line !== cur) {
+        cur = line;
+        for (const k of ['prev', 'now', 'next']) {
+          const idx = k === 'prev' ? line - 1 : k === 'next' ? line + 1 : line;
+          const ln = idx >= 0 && idx < lines.length ? lines[idx] : null;
+          slots[k].line.innerHTML = ln ? wordsHtml(ln, k === 'now' ? {} : { static: true }) : '';
+          slots[k].slot.classList.toggle('is-empty', !ln);
+        }
+        slots.now.line.classList.remove('is-in');
+        void slots.now.line.offsetWidth;
+        slots.now.line.classList.add('is-in');
+        wordEls = [...slots.now.line.querySelectorAll('.hw')];
+        sweep.clearAll(wordEls);
+      }
+      sweep.paint(wordEls, lines[cur], tMs2);
 
       g.clearRect(0, 0, W, H);
-      const ang = Math.sin(t * 0.5) * 0.035 + Math.sin(t * 0.21 + 1.3) * 0.016;
+      const ang = Math.sin(t * 0.42) * 0.028 + Math.sin(t * 0.19 + 1.3) * 0.012;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
-      const dx = -40 * Math.sin(t * 0.31);
-      const dy = -18 * Math.cos(t * 0.27);
+      const dx = -14 * Math.sin(t * 0.29);
+      const dy = -7 * Math.cos(t * 0.24);
       const ptr = typeof ctx.pointer === 'function' ? ctx.pointer() : null;
-      const r = Math.max(0.38, Math.min(2.3, roseS * 0.34));
+      const palette = paletteNow();
+      const r = clamp(roseS * 0.3, 0.42, 2.1);
       const ease = 0.14;
-      const nowX = cx + dx;
-      const nowY = cy + dy;
-      g.fillStyle = palette.text;
       for (let i = 0; i < dots.length; i++) {
         const d = dots[i];
         const px = d.hx - pivot.x;
         const py = d.hy - pivot.y;
-        let tx = pivot.x + px * ca - py * sa + dx * (0.35 + 0.65 * (1 - (d.hy - pivot.y) / H));
-        let ty = pivot.y + px * sa + py * ca + dy * (0.35 + 0.65 * (1 - (d.hy - pivot.y) / H));
+        const lift = 0.35 + 0.65 * (1 - (d.hy - pivot.y) / H);
+        let tx = pivot.x + px * ca - py * sa + dx * lift;
+        let ty = pivot.y + px * sa + py * ca + dy * lift;
         if (ptr && d.kind === 0) {
           const ox = d.x - ptr.x;
           const oy = d.y - ptr.y;
           const dist = Math.hypot(ox, oy) || 1;
           if (dist < reach) {
-            const push = (1 - dist / reach) * reach * 0.35;
+            const push = (1 - dist / reach) * reach * 0.3;
             tx += (ox / dist) * push;
             ty += (oy / dist) * push;
           }
         }
         d.x += (tx - d.x) * ease;
         d.y += (ty - d.y) * ease;
-        g.globalAlpha = d.kind === 0 ? 0.96 : 0.82;
+        g.fillStyle = d.kind === 0 ? palette.text : palette.highlight || palette.text;
+        g.globalAlpha = d.kind === 0 ? 0.9 : 0.72;
         g.beginPath();
-        g.arc(d.x, d.y, d.kind === 0 ? r : r * 0.9, 0, Math.PI * 2);
+        g.arc(d.x, d.y, d.kind === 0 ? r : r * 0.92, 0, Math.PI * 2);
         g.fill();
       }
       g.globalAlpha = 1;
-      void nowX;
-      void nowY;
     },
     remount() {
       W = 0;
       dots = [];
-      key = '';
+      cur = -2;
+      wordEls = [];
     },
+    destroy() {},
   };
 }

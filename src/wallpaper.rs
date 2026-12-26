@@ -1,7 +1,4 @@
-//! Album art wallpaper: a full-screen, live lyric window that sits on the
-//! desktop layer behind the icons (parented under Explorer's WorkerW), plus a
-//! rendered snapshot that becomes the lock screen image and the static desktop
-//! wallpaper fallback when Explorer has no WorkerW.
+
 
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Sender};
@@ -14,25 +11,27 @@ use crate::state::{self, AppState, DisplayInfo};
 
 static TX: OnceLock<Sender<AppHandle>> = OnceLock::new();
 
-/// Must match `additionalBrowserArgs` of the main window in tauri.conf.json.
-/// WebView2 keeps one environment per profile in a process: a second webview
-/// created with different browser args fails with HRESULT 0x8007139F.
+
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --js-flags=--max-old-space-size=64 --disable-background-networking --disable-component-update --disable-domain-reliability";
 
-/// Starts the wallpaper worker. Window work runs on its own thread so it never
-/// blocks the main thread, and bursts of setting changes coalesce. The actual
-/// window creation, parenting and watchdog checks run on the main thread.
+
 pub fn init(app: &AppHandle) {
-    // Save the user's desktop wallpaper before Stamped can touch it.
+
+
     #[cfg(windows)]
-    remember_desktop(&app.state::<AppState>().cache_dir);
+    {
+        let cache = app.state::<AppState>().cache_dir.clone();
+        remember_desktop(&cache);
+        remember_lock(&cache);
+        spawn_shutdown_hook(cache);
+    }
     let (tx, rx) = mpsc::channel::<AppHandle>();
     let _ = TX.set(tx);
     std::thread::spawn(move || {
         while let Ok(app) = rx.recv() {
             std::thread::sleep(Duration::from_millis(25));
             while rx.try_recv().is_ok() {}
-            // Explorer may need a moment before its WorkerW exists.
+
             for _ in 0..10 {
                 if sync_blocking(&app) {
                     break;
@@ -43,8 +42,7 @@ pub fn init(app: &AppHandle) {
         }
     });
 
-    // Watchdog: put the wallpaper back if Explorer restarts, the display
-    // layout changes, or the desktop window gets lost.
+
     let watch = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(3));
@@ -68,8 +66,7 @@ pub fn init(app: &AppHandle) {
     sync(app);
 }
 
-/// Requests a wallpaper refresh. Existing windows are reused so live edits
-/// (style, size, colour) never flash the wallpaper.
+
 pub fn sync(app: &AppHandle) {
     if let Some(tx) = TX.get() {
         let _ = tx.send(app.clone());
@@ -91,7 +88,7 @@ fn sync_blocking(app: &AppHandle) -> bool {
     rx.recv_timeout(Duration::from_secs(5)).unwrap_or(true)
 }
 
-/// Appends one line to the wallpaper diagnostic log in the cache folder.
+
 fn wlog(app: &AppHandle, msg: &str) {
     use std::io::Write;
     let state = app.state::<AppState>();
@@ -113,6 +110,10 @@ fn wlog(app: &AppHandle, msg: &str) {
 
 fn wanted(app: &AppHandle) -> Vec<(String, DisplayInfo)> {
     let state = app.state::<AppState>();
+    // TEMP-VIZTEST: spawn wallpaper while idle for testing
+    if false && state.song_idle.load(Ordering::SeqCst) {
+        return Vec::new();
+    }
     let (wallpaper, show_lyrics) = state.settings.lock().map(|s| (s.wallpaper, s.show_lyrics)).unwrap_or((false, false));
     if !(wallpaper && show_lyrics) {
         return Vec::new();
@@ -125,8 +126,7 @@ fn wanted(app: &AppHandle) -> Vec<(String, DisplayInfo)> {
         .collect()
 }
 
-/// True when a wanted wallpaper window is missing or lost its desktop parent.
-/// Runs on the main thread from the watchdog.
+
 fn needs_sync(app: &AppHandle) -> bool {
     let want = wanted(app);
     if want.is_empty() {
@@ -145,19 +145,24 @@ fn needs_sync(app: &AppHandle) -> bool {
     false
 }
 
-/// Must run on the main thread. Returns true when the wallpaper is settled
-/// (nothing wanted, or every wanted window exists and is parented).
+
 fn sync_now(app: &AppHandle) -> bool {
     #[cfg(windows)]
     {
         let want = wanted(app);
+        let mut had = false;
         for (label, win) in app.webview_windows() {
             if label.starts_with("wallpaper-") && !want.iter().any(|(l, _)| *l == label) {
+                had = true;
                 let _ = win.close();
             }
         }
         if want.is_empty() {
-            app.state::<AppState>().wallpaper_parented.store(false, Ordering::SeqCst);
+            let state = app.state::<AppState>();
+            let was = state.wallpaper_parented.swap(false, Ordering::SeqCst);
+            if had || was {
+                restore_session(&state.cache_dir);
+            }
             return true;
         }
         let mut all_ok = true;
@@ -216,7 +221,7 @@ fn sync_now(app: &AppHandle) -> bool {
 
 #[cfg(windows)]
 fn native_hwnd(win: &tauri::WebviewWindow) -> Option<windows::Win32::Foundation::HWND> {
-    // Tauri links a newer `windows` crate than ours; both HWNDs are plain pointers.
+
     win.hwnd().ok().map(|h| windows::Win32::Foundation::HWND(h.0))
 }
 
@@ -267,21 +272,19 @@ unsafe fn find_workerw() -> Option<(windows::Win32::Foundation::HWND, bool)> {
         EnumWindows, FindWindowExW, FindWindowW, SendMessageTimeoutW, SMTO_NORMAL,
     };
 
-    // Ask Explorer to split its desktop host so a WorkerW sits behind the icons.
+
     let progman = FindWindowW(w!("Progman"), PCWSTR::null()).ok()?;
     let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0), LPARAM(0), SMTO_NORMAL, 1000, None);
     std::thread::sleep(std::time::Duration::from_millis(40));
 
-    // Windows 11 24H2+: Explorer keeps SHELLDLL_DefView under Progman and puts
-    // the wallpaper surface in a child WorkerW of Progman.
+
     if let Ok(worker) = FindWindowExW(Some(progman), None, w!("WorkerW"), PCWSTR::null()) {
         if !worker.0.is_null() {
             return Some((worker, false));
         }
     }
 
-    // Classic layout: a top-level window owning SHELLDLL_DefView, with a
-    // top-level WorkerW right after it in z-order.
+
     unsafe extern "system" fn enum_proc(top: HWND, lp: LPARAM) -> BOOL {
         let shell = FindWindowExW(Some(top), None, w!("SHELLDLL_DefView"), PCWSTR::null());
         if shell.is_ok() {
@@ -302,13 +305,11 @@ unsafe fn find_workerw() -> Option<(windows::Win32::Foundation::HWND, bool)> {
         return Some((w, false));
     }
 
-    // Last resort: parent straight to Progman and sit at the bottom, under the icons.
+
     Some((progman, true))
 }
 
-/// Reparents the window under the desktop's WorkerW and sizes it to the monitor.
-/// Returns false when this Explorer session has no WorkerW (the caller then
-/// relies on the snapshot fallback instead).
+
 #[cfg(windows)]
 fn parent_to_desktop(app: &AppHandle, win: &tauri::WebviewWindow, d: &DisplayInfo) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -324,7 +325,7 @@ fn parent_to_desktop(app: &AppHandle, win: &tauri::WebviewWindow, d: &DisplayInf
             wlog(app, "parent: no WorkerW / Progman");
             return false;
         };
-        // Turn the top-level window into a non-activating child of WorkerW.
+
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
         let style = (style & !WS_POPUP.0) | WS_CHILD.0 | WS_VISIBLE.0;
         SetWindowLongPtrW(hwnd, GWL_STYLE, style as isize);
@@ -361,18 +362,18 @@ fn parent_to_desktop(_app: &AppHandle, _win: &tauri::WebviewWindow, _d: &Display
     false
 }
 
-/// Remembers the user's desktop wallpaper once, so it can be put back on exit.
+
 #[cfg(windows)]
 fn remember_desktop(dir: &std::path::Path) {
     let store = dir.join("original-wallpaper.txt");
-    if store.exists() {
-        return;
-    }
     if let Some(path) = current_desktop() {
         let lower = path.to_lowercase();
         if !lower.contains("stamped-wallpaper") && !path.trim().is_empty() {
-            let _ = std::fs::write(&store, &path);
-            wlog_path(&format!("saved original desktop wallpaper: {path}"));
+            let prev = std::fs::read_to_string(&store).ok();
+            if prev.as_deref().map(|p| p.trim()) != Some(path.as_str()) {
+                let _ = std::fs::write(&store, &path);
+                wlog_path(&format!("saved original desktop wallpaper: {path}"));
+            }
         }
     }
 }
@@ -399,25 +400,219 @@ fn current_desktop() -> Option<String> {
     }
 }
 
-/// Puts the desktop wallpaper back to what it was before Stamped started.
-pub fn restore_desktop(app: &AppHandle) {
+
+#[cfg(windows)]
+fn restore_desktop_dir(dir: &std::path::Path) {
+    let store = dir.join("original-wallpaper.txt");
+    if let Ok(saved) = std::fs::read_to_string(&store) {
+        let saved = saved.trim().to_string();
+        if !saved.is_empty() && std::path::Path::new(&saved).exists() {
+            let ok = set_desktop(std::path::Path::new(&saved));
+            wlog_path(&format!("restored original desktop wallpaper ({ok}): {saved}"));
+        }
+    }
+}
+
+
+#[cfg(windows)]
+fn read_lock_image() -> Option<Vec<u8>> {
+    use windows::Storage::Streams::DataReader;
+    use windows::System::UserProfile::LockScreen;
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+    }
+    let stream = LockScreen::GetImageStream().ok()?;
+    let size = stream.Size().ok()?;
+    if size == 0 || size > 30_000_000 {
+        return None;
+    }
+    let input = stream.GetInputStreamAt(0).ok()?;
+    let reader = DataReader::CreateDataReader(&input).ok()?;
+    reader.LoadAsync(size as u32).ok()?.get().ok()?;
+    let mut buf = vec![0u8; size as usize];
+    reader.ReadBytes(&mut buf).ok()?;
+    Some(buf)
+}
+
+
+#[cfg(windows)]
+fn remember_lock(dir: &std::path::Path) {
+    let jpg = dir.join("original-lockscreen.jpg");
+    let png = dir.join("original-lockscreen.png");
+    let none = dir.join("original-lockscreen.none");
+    if jpg.exists() || png.exists() || none.exists() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(dir);
+    let Some(cur) = read_lock_image() else {
+        let _ = std::fs::write(&none, "default");
+        wlog_path("lock screen has no custom image; marked default");
+        return;
+    };
+    let ext = if cur.starts_with(&[0x89, b'P', b'N', b'G']) { "png" } else { "jpg" };
+    let path = dir.join(format!("original-lockscreen.{ext}"));
+    if std::fs::write(&path, &cur).is_ok() {
+        wlog_path(&format!("saved original lock screen image ({} bytes)", cur.len()));
+    }
+}
+
+
+#[cfg(windows)]
+fn default_lock_image() -> Option<std::path::PathBuf> {
+    let root = std::env::var_os("SystemRoot")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("C:\\Windows"));
+    for name in ["img100.jpg", "img105.jpg", "img103.jpg"] {
+        let p = root.join("Web").join("Screen").join(name);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+
+#[cfg(windows)]
+fn restore_lock(dir: &std::path::Path) -> bool {
+    for (name, is_png) in [("original-lockscreen.jpg", false), ("original-lockscreen.png", true)] {
+        let p = dir.join(name);
+        if p.is_file() {
+            let _ = is_png;
+            let ok = apply_lock(&p);
+            wlog_path(&format!("restored original lock screen image ({ok}): {}", p.display()));
+            return ok;
+        }
+    }
+    if dir.join("original-lockscreen.none").exists() {
+        if let Some(def) = default_lock_image() {
+            let ok = apply_lock(&def);
+            wlog_path(&format!("restored default lock screen image ({ok}): {}", def.display()));
+            return ok;
+        }
+    }
+    false
+}
+
+
+#[cfg(windows)]
+fn reapply_after_resume(dir: &std::path::Path) {
+    let snap = ["stamped-wallpaper.jpg", "stamped-wallpaper.png"]
+        .iter()
+        .map(|n| dir.join(n))
+        .find(|p| p.is_file());
+    let Some(snap) = snap else { return };
+    let ok = apply_lock(&snap);
+    wlog_path(&format!("re-applied lock screen after resume ({ok})"));
+}
+
+
+#[cfg(windows)]
+fn restore_session(dir: &std::path::Path) {
+    restore_desktop_dir(dir);
+    restore_lock(dir);
+}
+
+
+pub fn restore_all(app: &AppHandle) {
     #[cfg(windows)]
     {
         let state = app.state::<AppState>();
-        let store = state.cache_dir.join("original-wallpaper.txt");
-        if let Ok(saved) = std::fs::read_to_string(&store) {
-            let saved = saved.trim().to_string();
-            if !saved.is_empty() && std::path::Path::new(&saved).exists() {
-                let ok = set_desktop(std::path::Path::new(&saved));
-                wlog_path(&format!("restored original desktop wallpaper ({ok}): {saved}"));
-            }
-            let _ = std::fs::remove_file(&store);
-        }
+        restore_session(&state.cache_dir);
     }
     #[cfg(not(windows))]
     {
         let _ = app;
     }
+}
+
+
+#[cfg(windows)]
+fn spawn_shutdown_hook(cache_dir: std::path::PathBuf) {
+    static CACHE: OnceLock<std::path::PathBuf> = OnceLock::new();
+    let _ = CACHE.set(cache_dir);
+    std::thread::spawn(|| {
+        use windows::core::PCWSTR;
+        use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+        use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+        use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, RegisterClassW, TranslateMessage, MSG,
+            WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW,
+        };
+        const WM_QUERYENDSESSION: u32 = 0x0011;
+        const WM_ENDSESSION: u32 = 0x0016;
+        const WM_POWERBROADCAST: u32 = 0x0218;
+        const PBT_APMRESUMESUSPEND: usize = 0x7;
+        const PBT_APMRESUMEAUTOMATIC: usize = 0x12;
+
+        unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+            match msg {
+                WM_QUERYENDSESSION => {
+                    if let Some(dir) = CACHE.get() {
+                        restore_session(dir);
+                    }
+                    return LRESULT(1);
+                }
+                WM_ENDSESSION => {
+                    if wp.0 != 0 {
+                        if let Some(dir) = CACHE.get() {
+                            restore_session(dir);
+                        }
+                    }
+                    return LRESULT(0);
+                }
+                WM_POWERBROADCAST => {
+                    if wp.0 == PBT_APMRESUMEAUTOMATIC || wp.0 == PBT_APMRESUMESUSPEND {
+                        if let Some(dir) = CACHE.get() {
+                            let dir = dir.clone();
+                            std::thread::spawn(move || {
+                                std::thread::sleep(Duration::from_millis(1800));
+                                reapply_after_resume(&dir);
+                            });
+                        }
+                    }
+                    return LRESULT(1);
+                }
+                _ => {}
+            }
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
+
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let hinst = GetModuleHandleW(None).unwrap_or_default();
+            let class_name = windows::core::w!("StampedPowerWindow");
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(wndproc),
+                hInstance: windows::Win32::Foundation::HINSTANCE(hinst.0),
+                lpszClassName: class_name,
+                ..Default::default()
+            };
+            RegisterClassW(&wc);
+            let created = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                class_name,
+                PCWSTR::null(),
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                Some(windows::Win32::Foundation::HINSTANCE(hinst.0)),
+                None,
+            );
+            if let Ok(_hwnd) = created {
+                let mut msg = MSG::default();
+                while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+        }
+    });
 }
 
 fn wlog_path(msg: &str) {
@@ -434,19 +629,24 @@ fn wlog_path(msg: &str) {
     }
 }
 
-/// Saves a rendered wallpaper frame and applies it to the lock screen and, when
-/// the live wallpaper window is not parented under WorkerW, the desktop itself.
+
 pub fn apply_snapshot(app: &AppHandle, png_data_url: &str) -> bool {
     let Some(bytes) = crate::util::decode_data_url(png_data_url) else { return false };
     if bytes.len() < 64 {
         return false;
     }
     let state = app.state::<AppState>();
+    if state.song_idle.load(Ordering::SeqCst) {
+        return false;
+    }
     let dir = state.cache_dir.clone();
     let _ = std::fs::create_dir_all(&dir);
     #[cfg(windows)]
-    remember_desktop(&dir);
-    // The UI sends JPEG now (much faster to encode and pass over IPC than PNG).
+    {
+        remember_desktop(&dir);
+        remember_lock(&dir);
+    }
+
     let (ext, other) = if png_data_url.starts_with("data:image/jpeg") { ("jpg", "png") } else { ("png", "jpg") };
     let png_path = dir.join(format!("stamped-wallpaper.{ext}"));
     if std::fs::write(&png_path, &bytes).is_err() {

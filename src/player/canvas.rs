@@ -334,69 +334,99 @@ fn search_tracks(title: &str, artist: &str) -> Vec<Hit> {
     out.into_iter().map(|(_, hit)| hit).collect()
 }
 
+fn valid_clip_url(url: &str) -> bool {
+    url.starts_with("https://") && url.contains("scdn.co")
+}
+
 fn canvas_url_for(track_id: &str) -> Option<String> {
-    let c = client()?;
-    // Canvas indexes, in order of reliability.
-    if let Ok(res) = c.get(format!("https://regional.canvasstore.slnode.spicylyrics.org/provider/canvaslist/{track_id}")).send() {
-        if res.status().is_success() {
-            if let Ok(v) = res.json::<Value>() {
-                if let Some(url) = v.pointer(&format!("/data/{track_id}/url")).and_then(|u| u.as_str()) {
-                    if url.starts_with("https://") && url.contains("scdn.co") {
-                        return Some(url.to_string());
-                    }
-                }
-            }
-        }
+    // Ask the three public Canvas indexes at the same time and take the first
+    // answer that points at an scdn.co clip. Sequential probes cost up to 2.5s
+    // on a miss; in parallel the answer lands in one round trip.
+    let id = track_id.to_string();
+    let (tx, rx) = std::sync::mpsc::channel::<Option<String>>();
+    let probes: [fn(String) -> Option<String>; 3] = [probe_spicy, probe_aura, probe_vercel];
+    for probe in probes {
+        let tx = tx.clone();
+        let id = id.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(probe(id));
+        });
     }
-    if let Ok(res) = c.get(format!("https://canvas.auramusic.site/api/canvas?trackId={track_id}")).send() {
-        if res.status().is_success() {
-            if let Ok(v) = res.json::<Value>() {
-                if let Some(url) = v.get("canvasUrl").and_then(|u| u.as_str()) {
-                    if url.starts_with("https://") && url.contains("scdn.co") {
-                        return Some(url.to_string());
-                    }
-                }
-            }
-        }
-    }
-    if let Ok(res) = c.get(format!("https://spotify-canva.vercel.app/api/canvas?trackId={track_id}")).send() {
-        if res.status().is_success() {
-            if let Ok(v) = res.json::<Value>() {
-                if let Some(url) = v.pointer("/data/canvasesList/0/canvasUrl").or_else(|| v.pointer("/canvasesList/0/canvasUrl")).and_then(|u| u.as_str()) {
-                    if url.starts_with("https://") && url.contains("scdn.co") {
-                        return Some(url.to_string());
-                    }
-                }
-            }
+    let mut left = 3;
+    while left > 0 {
+        match rx.recv() {
+            Ok(Some(url)) => return Some(url),
+            Ok(None) => left -= 1,
+            Err(_) => break,
         }
     }
     None
 }
 
-fn download(url: &str) -> Option<Vec<u8>> {
-    let res = client()?.get(url).send().ok()?;
+fn probe_spicy(id: String) -> Option<String> {
+    let c = client()?;
+    let res = c
+        .get(format!("https://regional.canvasstore.slnode.spicylyrics.org/provider/canvaslist/{id}"))
+        .send()
+        .ok()?;
     if !res.status().is_success() {
         return None;
     }
-    if let Some(len) = res.content_length() {
-        if len > 20_000_000 {
-            return None;
-        }
-    }
-    let bytes = res.bytes().ok()?.to_vec();
-    if bytes.len() < 1024 || !bytes.windows(4).any(|w| w == b"ftyp") {
-        return None;
-    }
-    Some(bytes)
+    let v: Value = res.json().ok()?;
+    let url = v.pointer(&format!("/data/{id}/url"))?.as_str()?;
+    valid_clip_url(url).then(|| url.to_string())
 }
 
-fn lookup(track: &RawTrack) -> Option<Vec<u8>> {
+fn probe_aura(id: String) -> Option<String> {
+    let c = client()?;
+    let res = c
+        .get(format!("https://canvas.auramusic.site/api/canvas?trackId={id}"))
+        .send()
+        .ok()?;
+    if !res.status().is_success() {
+        return None;
+    }
+    let v: Value = res.json().ok()?;
+    let url = v.get("canvasUrl")?.as_str()?;
+    valid_clip_url(url).then(|| url.to_string())
+}
+
+fn probe_vercel(id: String) -> Option<String> {
+    let c = client()?;
+    let res = c
+        .get(format!("https://spotify-canva.vercel.app/api/canvas?trackId={id}"))
+        .send()
+        .ok()?;
+    if !res.status().is_success() {
+        return None;
+    }
+    let v: Value = res.json().ok()?;
+    let url = v
+        .pointer("/data/canvasesList/0/canvasUrl")
+        .or_else(|| v.pointer("/canvasesList/0/canvasUrl"))
+        .and_then(|u| u.as_str())?;
+    valid_clip_url(url).then(|| url.to_string())
+}
+
+fn lookup_url(track: &RawTrack) -> Option<String> {
     let hits = search_tracks(&track.title, &track.artist);
-    for hit in hits.into_iter().take(4) {
-        if let Some(url) = canvas_url_for(&hit.id) {
-            if let Some(bytes) = download(&url) {
-                return Some(bytes);
-            }
+    // Check the best few matches at the same time; any match with the right
+    // Canvas is good enough.
+    let (tx, rx) = std::sync::mpsc::channel::<Option<String>>();
+    let mut count = 0usize;
+    for hit in hits.into_iter().take(3) {
+        let tx = tx.clone();
+        count += 1;
+        std::thread::spawn(move || {
+            let _ = tx.send(canvas_url_for(&hit.id));
+        });
+    }
+    let mut left = count;
+    while left > 0 {
+        match rx.recv() {
+            Ok(Some(url)) => return Some(url),
+            Ok(None) => left -= 1,
+            Err(_) => break,
         }
     }
     None
@@ -458,12 +488,14 @@ pub fn cover(track: &RawTrack) -> Option<Vec<u8>> {
     found
 }
 
-/// Canvas bytes for a playing track, cached per track signature.
-pub fn fetch(track: &RawTrack) -> Option<Vec<u8>> {
+/// Public Canvas clip URL for a playing track, cached per track signature.
+/// Only the URL is resolved here: the windows stream the clip straight from
+/// the CDN, so the first frames show while the rest is still downloading.
+pub fn resolve(track: &RawTrack) -> Option<String> {
     if track.title.trim().is_empty() || track.artist.trim().is_empty() {
         return None;
     }
-    type Cache = HashMap<String, (Instant, Option<Vec<u8>>)>;
+    type Cache = HashMap<String, (Instant, Option<String>)>;
     static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     let key = format!(
@@ -473,15 +505,15 @@ pub fn fetch(track: &RawTrack) -> Option<Vec<u8>> {
     );
     if let Ok(mut guard) = cache.lock() {
         if let Some((at, value)) = guard.get(&key) {
-            if at.elapsed() < Duration::from_secs(600) {
+            if at.elapsed() < Duration::from_secs(1800) {
                 return value.clone();
             }
         }
-        if guard.len() > 24 {
+        if guard.len() > 32 {
             guard.clear();
         }
     }
-    let found = lookup(track);
+    let found = lookup_url(track);
     if let Ok(mut guard) = cache.lock() {
         guard.insert(key, (Instant::now(), found.clone()));
     }
